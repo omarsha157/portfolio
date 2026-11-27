@@ -1,4 +1,4 @@
-// 3D desk view for the notes app: you look down at a notebook, and a hand writes,
+// 3D desk view for the notes app: you look down at a notebook, and a pencil writes,
 // strikes through and erases each note. It only listens to the notes core and
 // calls its functions; the core does not know this view exists.
 import * as THREE from 'three';
@@ -14,7 +14,7 @@ const S = XH / font.xHeight;                 // font units -> metres
 const PAPER_Y = 0.011;                       // top of the paper above the desk
 const INK_W = 0.0007;                        // pencil line width
 const WRITE_SPEED = 0.16, TRAVEL_SPEED = 0.45, LIFT = 0.004;
-const C = { desk: 0xe3dfd6, paper: 0xfbfaf6, rule: '#dcd7cd', margin: 'rgba(228,87,46,.45)', ink: 0x1a1a18, cover: 0x121211, hand: 0xd8d2c6, wood: 0xe6d8bd, accent: 0xe4572e };
+const C = { desk: 0xe3dfd6, paper: 0xfbfaf6, rule: '#dcd7cd', margin: 'rgba(228,87,46,.45)', ink: 0x1a1a18, cover: 0x121211, wood: 0xe6d8bd, accent: 0xe4572e };
 const LAYOUT_KEY = 'spatial-ui:desk';
 
 const baseline = (line) => TOP + (line + 1) * GAP - 0.0008;
@@ -117,15 +117,7 @@ class Ink {
 }
 
 // ---------- the scene ----------
-function capsule(a, b, r, mat) {
-  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A);
-  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.0001, d.length()), 6, 14), mat);
-  m.position.copy(A).add(B).multiplyScalar(0.5);
-  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  m.castShadow = true;
-  return m;
-}
-function buildHand() {
+function buildPencil() {
   const rig = new THREE.Group();             // origin = the point touching the paper
   const tilt = new THREE.Group(); rig.add(tilt);
   const up = new THREE.Vector3(0.42, 0.62, 0.66).normalize();
@@ -145,18 +137,6 @@ function buildHand() {
   add(new THREE.CylinderGeometry(0.0036, 0.0036, 0.009, 18), mat(0x9a968e, 0.35), 0.1405);  // ferrule
   add(new THREE.CylinderGeometry(0.0034, 0.0034, 0.008, 18), mat(C.accent, 0.9), 0.149);    // eraser
 
-  // A matte, sculpted hand holding the pencil near the point.
-  const skin = mat(C.hand, 0.92);
-  const hand = new THREE.Group(); tilt.add(hand);
-  hand.add(capsule([0.0, 0.031, 0.0062], [0.021, 0.071, 0.012], 0.0062, skin));     // index along the top
-  hand.add(capsule([-0.0062, 0.033, -0.001], [0.008, 0.062, -0.016], 0.0068, skin)); // thumb on the side
-  hand.add(capsule([0.0052, 0.026, -0.0045], [0.029, 0.05, -0.009], 0.006, skin));   // middle under it
-  hand.add(capsule([0.022, 0.036, -0.011], [0.039, 0.06, -0.006], 0.0058, skin));    // ring, curled
-  hand.add(capsule([0.032, 0.041, -0.009], [0.045, 0.062, 0.0], 0.0051, skin));      // little finger
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), skin);
-  palm.scale.set(0.029, 0.04, 0.018); palm.position.set(0.033, 0.072, 0.0); palm.rotation.z = -0.35; palm.castShadow = true;
-  hand.add(palm);
-  hand.add(capsule([0.04, 0.088, 0.0], [0.075, 0.2, -0.01], 0.021, skin));           // forearm, leaving the view
   return { rig, pivot, pencil, L };
 }
 
@@ -207,7 +187,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   const band = new THREE.Mesh(new THREE.PlaneGeometry(PAGE_W - 0.01, GAP), new THREE.MeshBasicMaterial({ color: C.accent, transparent: true, opacity: 0.08, depthWrite: false }));
   band.rotation.x = -Math.PI / 2; band.visible = false; band.renderOrder = 1; scene.add(band);
 
-  const { rig, pivot } = buildHand();
+  const { rig, pivot } = buildPencil();
   scene.add(rig);
 
   // ---------- notes on the page ----------
@@ -464,7 +444,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     look.lerp(target.clone().lerp(hp, busy() ? 0.08 : 0.03), Math.min(1, dt * 2.5));
     const yaw = sway.x * 0.03, pitch = elev - sway.y * 0.02;
     place(dist, yaw, pitch);
-    // Hand follows the point touching the paper; the pencil flips to use its eraser.
+    // The pencil follows the point touching the paper and flips to use its eraser.
     toWorld(tip.x, tip.y, tip.h, rig.position);
     pivot.quaternion.copy(q.setFromAxisAngle(axisX, Math.PI * ease(flip)));
     rig.rotation.y = Math.sin(now / 900) * 0.01;

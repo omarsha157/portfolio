@@ -4,7 +4,7 @@ slug: spatial-ui
 order: 2
 status: In progress
 tagline: "Everyday apps, rebuilt as spaces you act in."
-summary: "An experiment in replacing flat app interfaces with first-person 3D scenes where you do the real action: a notes app where your hand writes, strikes through and erases on paper, or a shop where adding to cart means putting the item in the cart."
+summary: "An experiment in replacing flat app interfaces with first-person 3D scenes where you do the real action: a notes app where a pencil writes, strikes through and erases on paper, or a shop where adding to cart means putting the item in the cart."
 description: "An in-progress experiment: everyday app interfaces rebuilt as first-person 3D scenes in the browser, starting with a notes app."
 demo: /work/spatial-ui/demo/
 demoLabel: Try the notes demo
@@ -21,7 +21,7 @@ The concept, the architecture, the 3D scenes and interaction design, testing on 
 
 ## Approach
 
-- **The action is the interface.** Each app keeps its normal features, but you use them by doing the physical action. In the notes app, adding a note means a hand writes it out stroke by stroke, marking it done strikes a line through it, and editing erases it and writes it again. In a shop, you take items off the shelves and put them in a cart.
+- **The action is the interface.** Each app keeps its normal features, but you use them by doing the physical action. In the notes app, adding a note means a pencil writes it out stroke by stroke, marking it done strikes a line through it, and editing erases it and writes it again. In a shop, you take items off the shelves and put them in a cart.
 - **Seen in first person.** The camera is your eyes: you look down at the notebook on the desk, or along the aisle of the shop.
 - **App logic stays separate from the scene.** The notes or the cart work the same without the 3D layer, so each app can also run as a plain interface.
 - **A plain version is always there.** Screen readers, reduced motion, browsers without WebGL and slow phones get an ordinary, accessible interface for the same app.
