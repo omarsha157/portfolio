@@ -163,7 +163,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   const canvas = renderer.domElement;
   canvas.className = 'sp-canvas'; canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
-  canvas.setAttribute('aria-label', 'Notebook on a desk. Up and down arrows choose a line; Enter writes on an empty line or opens a note’s actions.');
+  canvas.setAttribute('aria-label', 'Numbered notes on a notebook page. Up and down arrows choose a line; Enter writes on an empty line or opens a note’s actions.');
   stage.prepend(canvas);
 
   const scene = new THREE.Scene();
@@ -195,7 +195,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   let layout = {};
   try { layout = JSON.parse(localStorage.getItem(LAYOUT_KEY)) || {}; } catch { /* none yet */ }
   const saveLayout = () => { const o = {}; for (const [id, e] of entries) o[id] = e.start; try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(o)); } catch { /* ignore */ } };
-  const entries = new Map();                  // note id -> { start, lines, inks, strike }
+  const entries = new Map();                  // note id -> { start, lines, glyphs: [{ ch, x, line, ink }], strike, num: { n, line, ink } }
   const owner = new Array(LINES).fill(null);  // line -> note id, or DRAFT while you are writing on it
   const DRAFT = '\u0000draft';
   const claim = (id, start, n) => { for (let i = start; i < start + n; i++) owner[i] = id; };
@@ -208,10 +208,27 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     return -1;
   }
   const addInk = (strokes) => { const ink = new Ink(strokes); scene.add(ink.mesh); return ink; };
+  const glyphInk = (g) => addInk(textStrokes([{ glyphs: [{ ch: g.ch, x: g.x }], width: 0 }], g.line));
+  function glyphsFor(lines, start) {
+    const out = [];
+    lines.forEach((ln, li) => { for (const g of ln.glyphs) out.push({ ch: g.ch, x: g.x, line: start + li }); });
+    return out;
+  }
   function placeInk(e, text, done) {
     e.lines = layoutText(text);
-    e.inks = [addInk(textStrokes(e.lines, e.start))];
+    e.glyphs = glyphsFor(e.lines, e.start).map((g) => ({ ...g, ink: glyphInk(g) }));
     e.strike = done ? addInk(strikeStrokes(e.lines, e.start)) : null;
+  }
+  // Margin numbers: "1." written small, right-aligned just left of the margin line.
+  const NUM_S = S * 0.85;
+  function numStrokes(n, line) {
+    const text = `${n}.`, w = [...text].reduce((a, ch) => a + glyph(ch)[0] * NUM_S, 0);
+    let x = LEFT - 0.009 - w; const out = [], by = baseline(line);
+    for (const ch of text) {
+      for (const st of glyph(ch)[1]) { const pts = []; for (let k = 0; k < st.length; k += 2) pts.push([x + st[k] * NUM_S, by - st[k + 1] * NUM_S]); if (pts.length > 1) out.push(pts); }
+      x += glyph(ch)[0] * NUM_S;
+    }
+    return out;
   }
   let hidden = 0;
   for (const n of notes.list()) {
@@ -219,9 +236,12 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     const start = findRoom(need, Number.isInteger(layout[n.id]) ? layout[n.id] : null);
     if (start < 0) { hidden++; continue; }
     const e = { start }; claim(n.id, start, need); entries.set(n.id, e);
-    placeInk(e, n.text, n.done); e.inks[0].revealAll(); e.strike?.revealAll();
+    placeInk(e, n.text, n.done); e.glyphs.forEach((g) => g.ink.revealAll()); e.strike?.revealAll();
   }
   saveLayout();
+  [...entries.values()].sort((a, b) => a.start - b.start).forEach((e, i) => {
+    e.num = { n: i + 1, line: e.start, ink: addInk(numStrokes(i + 1, e.start)) }; e.num.ink.revealAll();
+  });
   if (hidden) onStatus(`${hidden} note${hidden > 1 ? 's' : ''} didn't fit on this page. Switch to Plain to see ${hidden > 1 ? 'them' : 'it'}.`);
 
   // ---------- animation ----------
@@ -269,11 +289,11 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       await press(0.0025);
     }
   }
-  async function erase(e) {
+  async function erase(e, { keepNum = false } = {}) {
     await setTool('eraser');
-    const inks = [...(e.inks || []), e.strike].filter(Boolean);
+    const inks = [...(e.glyphs || []).map((g) => g.ink), e.strike, keepNum ? null : e.num?.ink].filter(Boolean);
     for (let i = 0; i < e.lines.length; i++) {
-      const y = baseline(e.start + i) - XH * 0.5, x0 = LEFT - 0.006, x1 = LEFT + Math.max(e.lines[i].width, 0.01) + 0.006;
+      const y = baseline(e.start + i) - XH * 0.5, x0 = !keepNum && i === 0 ? LEFT - 0.03 : LEFT - 0.006, x1 = LEFT + Math.max(e.lines[i].width, 0.01) + 0.006;
       await travel(x0, y, LIFT); await press(0);
       const len = x1 - x0; let p = 0;
       await frame((dt) => {
@@ -285,7 +305,28 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       await press(LIFT);
     }
     for (const ink of inks) ink.dispose();
-    e.inks = []; e.strike = null;
+    e.glyphs = []; e.strike = null;
+    if (!keepNum) e.num = null;
+  }
+  async function rubOut(ink, x, y) {           // a quick rub with the pencil, for a number or a strike line
+    await travel(x, y, LIFT * 0.6);
+    await tween(0.16 / pace(), (t) => { ink.fade(0.92 * (1 - t)); tip.x += Math.sin(t * 40) * 0.0004; });
+    ink.dispose();
+  }
+  const drawGlyphs = async (gs) => { for (const g of gs) await draw(g.ink); };
+  // Keep the margin numbers in page order; only the ones that change are rubbed out and rewritten.
+  async function renumber() {
+    const list = [...entries.values()];
+    if (draft?.holder) list.push(draft.holder);
+    list.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < list.length; i++) {
+      const h = list[i], n = i + 1;
+      if (h.num && h.num.n === n && h.num.line === h.start) continue;
+      const old = h.num;
+      h.num = { n, line: h.start, ink: addInk(numStrokes(n, h.start)) };
+      if (old) await rubOut(old.ink, LEFT - 0.016, baseline(old.line) - XH * 0.5);
+      await draw(h.num.ink);
+    }
   }
   // Backspace, or a word moving down to the next line: a quick rub over just those letters.
   async function unwrite(glyphs) {
@@ -338,12 +379,16 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     typer.style.left = `${Math.round((v.x + 1) / 2 * r.width + r.left - st.left)}px`;
     typer.style.top = `${Math.round((1 - v.y) / 2 * r.height + r.top - st.top - 20)}px`;
   }
-  function startDraft(line, rewrite = null) {
+  // opts: { holder (the note's entry), id, text, done, cont (continue writing it) }
+  function startDraft(line, opts = null) {
     if (draft) commitDraft(false, true);
-    draft = { start: line, text: '', glyphs: [], id: rewrite?.id || null, orig: rewrite?.text || '', done: !!rewrite?.done };
-    claim(DRAFT, line, rewrite ? rewrite.lines : 1);
-    typer.value = ''; placeTyper(line);
+    const cont = !!opts?.cont;
+    draft = { start: line, text: cont ? opts.text : '', glyphs: cont ? opts.holder.glyphs : [], id: opts?.id || null,
+      orig: opts?.text || '', done: !!opts?.done, holder: opts?.holder || null, cont };
+    claim(DRAFT, line, opts ? opts.holder.lines.length : 1);
+    typer.value = draft.text; placeTyper(line);
     typer.focus({ preventScroll: true });
+    typer.setSelectionRange(typer.value.length, typer.value.length);
     highlight(line);
     ui.drafting(true);
     enqueue(() => Promise.resolve());          // moves the pencil to the line, ready to write
@@ -363,7 +408,11 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     let k = 0;
     while (k < draft.glyphs.length && k < want.length && draft.glyphs[k].ch === want[k].ch && draft.glyphs[k].line === want[k].line && Math.abs(draft.glyphs[k].x - want[k].x) < 1e-9) k++;
     const gone = draft.glyphs.slice(k);
-    const added = want.slice(k).map((g) => ({ ...g, ink: addInk(textStrokes([{ glyphs: [{ ch: g.ch, x: g.x }], width: 0 }], g.line)) }));
+    if (draft.holder?.strike && text.trim() !== draft.orig) {          // changing a ticked note: its strike line comes off first
+      const st = draft.holder.strike; draft.holder.strike = null;
+      enqueue(() => rubOut(st, LEFT + 0.01, baseline(draft ? draft.start : 0) - XH * 0.55));
+    }
+    const added = want.slice(k).map((g) => ({ ...g, ink: glyphInk(g) }));
     draft.glyphs = draft.glyphs.slice(0, k).concat(added);
     draft.text = text;
     release(DRAFT); claim(DRAFT, start, need);
@@ -377,17 +426,23 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     if (!draft) return;
     const d = draft;
     let text = d.text.trim();
-    if (!text && d.id) { setDraftText(d.orig); text = d.orig; }      // rewrite left empty: put the old words back
+    if (!text && d.id && !d.cont) { setDraftText(d.orig); text = d.orig; }   // rewrite left empty: put the old words back
     release(DRAFT);
     draft = null;
     if (text) {
-      const e = { start: d.start, lines: layoutText(text), inks: d.glyphs.map((g) => g.ink), strike: null };
+      const e = d.holder || { num: null };
+      Object.assign(e, { start: d.start, lines: layoutText(text), glyphs: d.glyphs });
       adopt = e;
       if (d.id) { entries.set(d.id, e); claim(d.id, e.start, e.lines.length); adopt = { id: d.id }; notes.update(d.id, { text }); }
       else notes.add(text);
       adopt = null;
-      if (d.done) { e.strike = addInk(strikeStrokes(e.lines, e.start)); enqueue(() => draw(e.strike)); }
+      if (d.done && !e.strike) { e.strike = addInk(strikeStrokes(e.lines, e.start)); enqueue(() => draw(e.strike)); }
       saveLayout();
+      enqueue(renumber);
+    } else if (d.cont) {                       // you rubbed out every letter of a note: it's gone
+      const e = d.holder; e.glyphs = []; e.lines = [{ glyphs: [], width: 0 }];
+      entries.set(d.id, e); claim(d.id, e.start, 1);
+      notes.remove(d.id);
     }
     if (next) {
       const after = d.start + Math.max(1, text ? layoutText(text).length : 1);
@@ -403,6 +458,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   }
   typer.addEventListener('input', () => {
     if (!draft) return;
+    ui.closeMenu(false);
     if (!setDraftText(typer.value)) { typer.value = draft.text; }
   });
   typer.addEventListener('keydown', (e) => {
@@ -419,13 +475,15 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       const need = layoutText(ev.note.text).length, start = findRoom(need);
       if (start < 0) { onStatus('That note didn’t fit on the page. It is saved; switch to Plain to see it.'); return; }
       const e = { start }; claim(ev.note.id, start, need); entries.set(ev.note.id, e); saveLayout();
-      placeInk(e, ev.note.text, false);
-      enqueue(() => draw(e.inks[0]));
+      placeInk(e, ev.note.text, false); e.num = null;
+      enqueue(() => drawGlyphs(e.glyphs));
+      enqueue(renumber);
       announce(`Wrote: ${ev.note.text}`);
     } else if (ev.type === 'remove') {
       const e = entries.get(ev.prev.id); if (!e) return;
       entries.delete(ev.prev.id); release(ev.prev.id); saveLayout();
       enqueue(() => erase(e));
+      enqueue(renumber);
       announce(`Erased: ${ev.prev.text}`);
     } else if (ev.type === 'update') {
       const { note, prev } = ev;
@@ -441,24 +499,34 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       const old = { ...e };
       if (start < 0) onStatus('The new text didn’t fit on the page. It is saved; switch to Plain to see it.');
       release(note.id); entries.delete(note.id);
-      const next = { start };
+      const next = { start, num: e.num };
       if (start >= 0) { claim(note.id, start, need); entries.set(note.id, next); }
       saveLayout();
       enqueue(async () => {
-        await erase(old);
+        await erase(old, { keepNum: start >= 0 });
         if (start < 0) return;
-        placeInk(next, note.text, false); await draw(next.inks[0]);
+        placeInk(next, note.text, false); await drawGlyphs(next.glyphs);
         if (note.done) { next.strike = addInk(strikeStrokes(next.lines, next.start)); await draw(next.strike); }
       });
+      enqueue(renumber);
       announce(note.text === prev.text ? `Not done: ${note.text}` : `Rewrote: ${note.text}`);
     }
   });
   function rewrite(id) {
+    if (draft) commitDraft(false, true);
     const e = entries.get(id), n = notes.get(id); if (!e || !n) return;
-    if (draft) commitDraft(false);
     entries.delete(id); release(id);
-    enqueue(() => erase(e));
-    startDraft(e.start, { id, text: n.text, done: n.done, lines: e.lines.length });
+    const old = { ...e };                      // erase works on a copy, so new letters can't be caught by it
+    e.glyphs = []; e.strike = null;
+    enqueue(() => erase(old, { keepNum: true }));
+    startDraft(e.start, { holder: e, id, text: n.text, done: n.done });
+  }
+  // Click a written note: the pencil goes to the end of it and you carry on writing.
+  function continueNote(id) {
+    if (draft) commitDraft(false, true);
+    const e = entries.get(id), n = notes.get(id); if (!e || !n) return;
+    entries.delete(id); release(id);
+    startDraft(e.start, { holder: e, id, text: n.text, done: n.done, cont: true });
   }
 
   // ---------- camera, picking ----------
@@ -517,7 +585,11 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   function activate(line, at) {
     const id = owner[line];
     if (id === DRAFT) { typer.focus({ preventScroll: true }); return; }
-    if (id) { if (draft) commitDraft(false); highlight(line); ui.openMenu(id, at, !at.pointer); return; }
+    if (id) {
+      if (at.pointer) { continueNote(id); ui.openMenu(id, at, false); }
+      else { if (draft) commitDraft(false); highlight(line); ui.openMenu(id, at, true); }
+      return;
+    }
     ui.closeMenu(false); startDraft(line);
   }
 
@@ -525,7 +597,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     if (e.pointerType !== 'mouse' || ui.menuOpen()) return;
     const p = pageAt(e.clientX, e.clientY);
     if (!draft) highlight(p ? p.line : -1);
-    canvas.style.cursor = p ? (owner[p.line] && owner[p.line] !== DRAFT ? 'pointer' : 'text') : '';
+    canvas.style.cursor = p ? 'text' : '';
   };
   const onDown = (e) => {
     if (busy() && !draft) { skip(); return; }
@@ -553,14 +625,14 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   };
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerdown', onDown);
-  canvas.addEventListener('mousedown', (e) => { if (draft) e.preventDefault(); });   // keep typing focus while clicking the page
+  canvas.addEventListener('mousedown', (e) => e.preventDefault());   // clicking the page never takes focus from where you type
   canvas.addEventListener('keydown', onKey);
   canvas.addEventListener('pointerleave', () => { if (!ui.menuOpen() && !draft) highlight(-1); });
 
   // ---------- overlay UI (actions menu, hint, skip) ----------
   const live = Object.assign(document.createElement('p'), { className: 'sr' }); live.setAttribute('aria-live', 'polite'); stage.append(live);
   function announce(t) { live.textContent = t; }
-  const ui = deskUI(stage, notes, { phone, skip, rewrite, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
+  const ui = deskUI(stage, notes, { phone, skip, rewrite, more: continueNote, before: () => { if (draft) commitDraft(false); }, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
 
   // ---------- render loop ----------
   const q = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0);
@@ -595,27 +667,31 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
 }
 
 // ---------- overlay controls for the desk ----------
-function deskUI(stage, notes, { phone, skip, rewrite, onClose }) {
+function deskUI(stage, notes, { phone, skip, rewrite, more, before, onClose }) {
   const wrap = document.createElement('div');
   wrap.className = 'sp-overlay';
   wrap.innerHTML = `
     <div class="sp-menu" role="menu" hidden>
+      <button type="button" role="menuitem" data-act="more">Continue</button>
       <button type="button" role="menuitem" data-act="done"></button>
       <button type="button" role="menuitem" data-act="edit">Rewrite</button>
       <button type="button" role="menuitem" data-act="erase">Erase</button>
     </div>
     <button type="button" class="sp-skip" hidden>Skip <span aria-hidden="true">»</span></button>
-    <p class="sp-hint">${phone ? 'Tap a line to write' : 'Click an empty line to write. Click a note for more.'}</p>`;
+    <p class="sp-hint">${phone ? 'Tap a line to write' : 'Click a line to write, or a note to add to it.'}</p>`;
   stage.append(wrap);
   const menu = wrap.querySelector('.sp-menu'), skipBtn = wrap.querySelector('.sp-skip'), hint = wrap.querySelector('.sp-hint');
   const idle = hint.textContent, writing = phone ? 'Tap off the page when done' : 'Writing. Enter starts a new note · Esc when you’re done.';
   let menuFor = null;
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !menuFor) return;
-    const id = menuFor; closeMenu(b.dataset.act !== 'edit');
-    if (b.dataset.act === 'done') notes.update(id, { done: !notes.get(id).done });
-    else if (b.dataset.act === 'erase') notes.remove(id);
-    else if (b.dataset.act === 'edit') rewrite(id);
+    const id = menuFor, act = b.dataset.act;
+    closeMenu(act !== 'edit' && act !== 'more');
+    if (act === 'more') { more(id); return; }
+    before();
+    if (act === 'done') notes.update(id, { done: !notes.get(id).done });
+    else if (act === 'erase') notes.remove(id);
+    else if (act === 'edit') rewrite(id);
   });
   menu.addEventListener('keydown', (e) => {
     const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
@@ -628,6 +704,7 @@ function deskUI(stage, notes, { phone, skip, rewrite, onClose }) {
   function openMenu(id, at, keyboard = false) {
     menuFor = id;
     menu.querySelector('[data-act="done"]').textContent = notes.get(id)?.done ? 'Not done' : 'Done';
+    menu.querySelector('[data-act="more"]').hidden = !keyboard;          // with a pointer you are already writing on it
     menu.hidden = false;
     const sw = stage.clientWidth, mw = menu.offsetWidth, mh = menu.offsetHeight;
     menu.style.left = `${Math.max(8, Math.min(sw - mw - 8, at.x - mw / 2))}px`;
