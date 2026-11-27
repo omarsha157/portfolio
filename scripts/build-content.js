@@ -65,7 +65,7 @@ function layout({ route, title, description, body, depth = route.split('/').filt
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1${app ? ', interactive-widget=resizes-content' : ''}">
 ${noindex ? '<meta name="robots" content="noindex">\n' : `<link rel="canonical" href="${ORIGIN}${route}">\n`}<meta name="theme-color" content="#eeece7">
 <title>${esc(fullTitle)}</title>
 <meta name="description" content="${esc(plain(description))}">
