@@ -9,7 +9,7 @@ const PAGE_W = 0.21, PAGE_H = 0.297;
 const TOP = 0.036, BOTTOM = 0.014, LINES = 16;
 const GAP = (PAGE_H - TOP - BOTTOM) / LINES;
 const LEFT = 0.036, RIGHT = 0.012, USABLE = PAGE_W - LEFT - RIGHT;
-const XH = 0.37 * GAP;                       // handwriting x-height
+const XH = 0.28 * GAP;                       // handwriting x-height
 const S = XH / font.xHeight;                 // font units -> metres
 const PAPER_Y = 0.011;                       // top of the paper above the desk
 const INK_W = 0.0007;                        // pencil line width

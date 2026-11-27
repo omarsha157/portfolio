@@ -1,6 +1,6 @@
-EMS Allure (single-line), used by src/spatial/hand-font.json
+EMS Tech (single-line), used by src/spatial/hand-font.json
 Created by Sheldon B. Michaels; SVG font conversion by Windell H. Oskay (Evil Mad Scientist).
-A derivative of Allura, designed by Rob Leuschke, TypeSETit (http://www.typesetit.com).
+A derivative of Architects Daughter, designed by Kimberly Geswein (http://www.kimberlygeswein.com/).
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

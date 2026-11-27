@@ -1,5 +1,5 @@
 // One-off: converts an EMS single-line SVG font into the compact JSON the Spatial UI
-// notes demo draws with. Usage: node scripts/make-font.cjs <EMSAllure.svg> src/spatial/hand-font.json
+// notes demo draws with. Usage: node scripts/make-font.cjs <EMSTech.svg> src/spatial/hand-font.json
 const fs = require('node:fs');
 const [src, out] = process.argv.slice(2);
 const svg = fs.readFileSync(src, 'utf8');
@@ -19,5 +19,6 @@ for (const m of svg.matchAll(/<glyph\s+([^>]*?)\/?>/g)) {
   }
   g[ch] = [adv, strokes];
 }
-fs.writeFileSync(out, JSON.stringify({ name: 'EMS Allure', license: 'SIL Open Font License 1.1 — see FONT-LICENSE.txt', xHeight: 300, adv: defAdv, g }));
+const name = /font-family="([^"]+)"/.exec(svg)[1], xHeight = Number(/x-height="([\d.]+)"/.exec(svg)[1]);
+fs.writeFileSync(out, JSON.stringify({ name, license: 'SIL Open Font License 1.1 — see FONT-LICENSE.txt', xHeight, adv: defAdv, g }));
 console.log(Object.keys(g).length, 'glyphs');
