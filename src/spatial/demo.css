@@ -63,3 +63,7 @@ body.app { height: 100dvh; overflow: hidden; }
 .sp-typer { position: absolute; width: 2px; height: 24px; padding: 0; border: 0; opacity: 0; font-size: 16px; caret-color: transparent; pointer-events: none; background: none; color: transparent; }
 .sp-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 9px 16px; max-width: calc(100% - 32px); background: var(--white); border: 1px solid var(--line); border-radius: 14px; font-size: 14px; color: var(--grey); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none !important; }
 .sp-hint.on { color: var(--ink); }
+.sp-typer { resize: none; overflow: hidden; }
+.pl-text { white-space: pre-wrap; }
+.pl-edit textarea { flex: 1; min-width: 0; background: var(--white); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
+.pl-edit { align-items: flex-start; }

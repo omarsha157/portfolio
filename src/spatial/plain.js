@@ -23,13 +23,13 @@ export function mountPlain(root, notes) {
     list.innerHTML = all.map((n) => editing === n.id
       ? `<li class="pl-item editing" data-id="${n.id}">
           <form class="pl-edit"><label class="sr" for="pl-e-${n.id}">Edit note</label>
-            <input id="pl-e-${n.id}" name="text" value="${esc(n.text)}" autocomplete="off">
+            <textarea id="pl-e-${n.id}" name="text" rows="${Math.min(8, n.text.split('\n').length + 1)}" autocomplete="off">${esc(n.text)}</textarea>
             <button type="submit" class="pl-btn strong">Save</button><button type="button" class="pl-btn" data-act="cancel">Cancel</button></form></li>`
       : `<li class="pl-item${n.done ? ' done' : ''}" data-id="${n.id}">
           <label class="pl-check"><input type="checkbox" data-act="done"${n.done ? ' checked' : ''}><span class="sr">Done: </span><span class="pl-text">${esc(n.text)}</span></label>
           <button type="button" class="pl-btn" data-act="edit">Edit</button>
           <button type="button" class="pl-btn" data-act="delete">Delete</button></li>`).join('');
-    if (editing) { const i = list.querySelector('.pl-edit input'); i?.focus(); i?.select(); }
+    if (editing) { const i = list.querySelector('.pl-edit textarea'); i?.focus(); i?.select(); }
   }
 
   form.addEventListener('submit', (e) => {

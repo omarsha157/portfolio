@@ -29,23 +29,45 @@ function glyph(ch) {
   return font.g[base] || font.g['?'] || [font.adv, []];
 }
 const adv = (ch) => glyph(ch)[0] * S;
+// Lays text out on the ruled lines. Enter (a newline) starts a new line within the same note.
+// Each letter keeps its index in the text, so the pencil can hover where your cursor is.
 function layoutText(text) {
-  const words = text.split(/\s+/).filter(Boolean);
   const space = adv(' ');
-  const lines = [];
-  let cur = [], x = 0;
-  const push = () => { if (cur.length) lines.push({ glyphs: cur, width: x }); cur = []; x = 0; };
-  for (let w of words) {
-    let ww = [...w].reduce((s, ch) => s + adv(ch), 0);
-    if (cur.length && x + space + ww > USABLE) push();
-    if (cur.length) x += space;
-    for (const ch of w) {                    // a word longer than a line breaks where it must
-      if (x + adv(ch) > USABLE && cur.length) { push(); }
-      cur.push({ ch, x }); x += adv(ch);
+  const lines = []; lines.nl = {};           // nl[index of a newline] = the line the next paragraph starts on
+  const paras = text.split('\n');
+  let idx = 0;
+  paras.forEach((para, pi) => {
+    let cur = [], x = 0;
+    const push = () => { lines.push({ glyphs: cur, width: x }); cur = []; x = 0; };
+    const re = /[^ \t]+/g; let m;
+    while ((m = re.exec(para))) {
+      const w = m[0], ww = [...w].reduce((a, ch) => a + adv(ch), 0);
+      if (cur.length && x + space + ww > USABLE) push();
+      if (cur.length) x += space;
+      let ci = idx + m.index;
+      for (const ch of w) {                    // a word longer than a line breaks where it must
+        if (x + adv(ch) > USABLE && cur.length) push();
+        cur.push({ ch, x, idx: ci }); x += adv(ch); ci += ch.length;
+      }
     }
-  }
-  push();
-  return lines.length ? lines : [{ glyphs: [], width: 0 }];
+    push();                                    // an empty paragraph is an empty line
+    idx += para.length;
+    if (pi < paras.length - 1) { lines.nl[idx] = lines.length; idx += 1; }
+  });
+  return lines;
+}
+// Where the cursor sits (after character c - 1), in page metres relative to the note's first line.
+function caretAt(text, c) {
+  const L = layoutText(text), at = new Map();
+  L.forEach((ln, li) => ln.glyphs.forEach((g) => at.set(g.idx, { li, x: g.x + adv(g.ch) })));
+  const pos = (k) => {
+    if (k <= 0) return { li: 0, x: 0 };
+    const ch = text[k - 1];
+    if (ch === '\n') return { li: L.nl[k - 1], x: 0 };
+    if (at.has(k - 1)) return at.get(k - 1);
+    const p = pos(k - 1); return { li: p.li, x: Math.min(USABLE, p.x + (p.x > 0 ? adv(' ') : 0)) };
+  };
+  return pos(c);
 }
 function textStrokes(lines, start) {
   const out = [];
@@ -62,10 +84,11 @@ function textStrokes(lines, start) {
   return out;
 }
 function strikeStrokes(lines, start) {
-  return lines.filter((l) => l.width > 0).map((ln, i) => {
+  return lines.map((ln, i) => {                // blank lines inside a note get no strike, but keep their place
+    if (!(ln.width > 0)) return null;
     const y = baseline(start + i) - XH * 0.55, x0 = LEFT - 0.003, x1 = LEFT + ln.width + 0.003;
     return Array.from({ length: 12 }, (_, k) => { const t = k / 11; return [x0 + (x1 - x0) * t, y + Math.sin(t * 7 + i) * 0.00035 + (t - 0.5) * 0.0008]; });
-  });
+  }).filter(Boolean);
 }
 
 // ---------- ink: thin ribbons lying on the paper, revealed as the pencil moves, faded where erased ----------
@@ -345,10 +368,9 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   }
   function caret() {
     if (!draft) return null;
-    const last = draft.glyphs[draft.glyphs.length - 1];
-    if (!last) return { x: LEFT, y: baseline(draft.start) };
-    const gap = /\s$/.test(draft.text) ? adv(' ') : 0.0008;
-    return { x: LEFT + last.x + adv(last.ch) + gap, y: baseline(last.line) };
+    const c = Math.min(typer.selectionStart ?? draft.text.length, draft.text.length);
+    const p = caretAt(draft.text, c);
+    return { x: LEFT + p.x + 0.0008, y: baseline(draft.start + p.li) };
   }
   async function rest() {
     const c = caret();
@@ -375,10 +397,10 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   // A draft is the note you are writing. Each letter is its own bit of ink, so typing,
   // backspace and a word moving to the next line only touch the letters that change.
   let draft = null, adopt = null;
-  const typer = document.createElement('input');
-  Object.assign(typer, { className: 'sp-typer', autocomplete: 'off', spellcheck: false });
-  typer.setAttribute('autocapitalize', 'sentences'); typer.setAttribute('enterkeyhint', 'enter');
-  typer.setAttribute('aria-label', 'Write on the selected line. Enter starts a new note, Escape finishes.');
+  const typer = document.createElement('textarea');
+  Object.assign(typer, { className: 'sp-typer', autocomplete: 'off', spellcheck: false, rows: 1 });
+  typer.setAttribute('autocapitalize', 'sentences');
+  typer.setAttribute('aria-label', 'Write on the selected line. Enter starts a new line in this note; Escape finishes.');
   stage.append(typer);
 
   function placeTyper(line) {
@@ -401,7 +423,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     enqueue(() => Promise.resolve());          // moves the pencil to the line, ready to write
   }
   function setDraftText(text) {
-    const lines = text.trim() ? layoutText(text) : [];
+    const lines = layoutText(text);
     const need = Math.max(1, lines.length), start = draft.start;
     for (let i = start; i < start + need; i++) {
       if (i >= LINES || (owner[i] !== null && owner[i] !== DRAFT)) {
@@ -438,6 +460,10 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     draft = null;
     if (text) {
       const e = d.holder || { num: null };
+      // Saved text is trimmed; if that moved any letter (a blank line before the words), redraw it in place.
+      const final = glyphsFor(layoutText(text), d.start);
+      const same = final.length === d.glyphs.length && final.every((g, i) => g.ch === d.glyphs[i].ch && g.line === d.glyphs[i].line && Math.abs(g.x - d.glyphs[i].x) < 1e-9);
+      if (!same) { d.glyphs.forEach((g) => g.ink.dispose()); d.glyphs = final.map((g) => { const ink = glyphInk(g); ink.revealAll(); return { ...g, ink }; }); }
       Object.assign(e, { start: d.start, lines: layoutText(text), glyphs: d.glyphs });
       adopt = e;
       if (d.id) { entries.set(d.id, e); claim(d.id, e.start, e.lines.length); adopt = { id: d.id }; notes.update(d.id, { text }); }
@@ -470,9 +496,15 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   });
   typer.addEventListener('keydown', (e) => {
     if (!draft) return;
-    if (e.key === 'Enter') { e.preventDefault(); commitDraft(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); commitDraft(false); canvas.focus({ preventScroll: true }); }
+    if (e.key === 'Escape') { e.preventDefault(); commitDraft(false); canvas.focus({ preventScroll: true }); }
+    else if (e.key === 'Delete' && ui.menuOpen() && draft.id) {           // a note you just clicked: Delete erases it
+      e.preventDefault(); const id = draft.id; ui.closeMenu(false); commitDraft(false); notes.remove(id);
+    }
   });
+  // Arrow keys, Home, End or a click move the cursor: the pencil follows it.
+  const follow = () => { if (draft && !busy()) enqueue(() => Promise.resolve()); };
+  typer.addEventListener('keyup', (e) => { if (/^(Arrow|Home|End|Page)/.test(e.key)) follow(); });
+  typer.addEventListener('select', follow);
   typer.addEventListener('blur', () => { if (draft) setTimeout(() => { if (draft && document.activeElement !== typer) commitDraft(false); }, 0); });
 
   // ---------- react to the notes core ----------
@@ -628,6 +660,8 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       e.preventDefault();
       const id = owner[focusLine], en = id && id !== DRAFT && entries.get(id);
       activate(focusLine, screenOfLine(en ? en.start + en.lines.length - 1 : focusLine));
+    } else if ((e.key === 'Delete' || e.key === 'Backspace') && owner[focusLine] && owner[focusLine] !== DRAFT) {
+      e.preventDefault(); notes.remove(owner[focusLine]);
     } else if (e.key === 'Escape') { skip(); ui.closeMenu(); }
   };
   canvas.addEventListener('pointermove', onMove);
@@ -685,10 +719,10 @@ function deskUI(stage, notes, { phone, skip, rewrite, more, before, onClose }) {
       <button type="button" role="menuitem" data-act="erase">Erase</button>
     </div>
     <button type="button" class="sp-skip" hidden>Skip <span aria-hidden="true">»</span></button>
-    <p class="sp-hint">${phone ? 'Tap a line to write' : 'Click a line to write, or a note to add to it.'}</p>`;
+    <p class="sp-hint">${phone ? 'Tap a line to write' : 'Click an empty line to start a note, or a note to add to it.'}</p>`;
   stage.append(wrap);
   const menu = wrap.querySelector('.sp-menu'), skipBtn = wrap.querySelector('.sp-skip'), hint = wrap.querySelector('.sp-hint');
-  const idle = hint.textContent, writing = phone ? 'Tap off the page when done' : 'Writing. Enter starts a new note · Esc when you’re done.';
+  const idle = hint.textContent, writing = phone ? 'Tap off the page when done' : 'Enter for a new line · Esc when you’re done';
   let menuFor = null;
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !menuFor) return;
@@ -703,6 +737,7 @@ function deskUI(stage, notes, { phone, skip, rewrite, more, before, onClose }) {
   menu.addEventListener('keydown', (e) => {
     const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
     if (e.key === 'Escape') { e.preventDefault(); closeMenu(); }
+    else if (e.key === 'Delete') { e.preventDefault(); const id = menuFor; closeMenu(); before(); notes.remove(id); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
     else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); items[(i + items.length - 1) % items.length].focus(); }
   });
