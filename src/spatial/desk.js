@@ -408,7 +408,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     typer.style.left = `${Math.round((v.x + 1) / 2 * r.width + r.left - st.left)}px`;
     typer.style.top = `${Math.round((1 - v.y) / 2 * r.height + r.top - st.top - 20)}px`;
   }
-  // opts: { holder (the note's entry), id, text, done, cont (continue writing it) }
+  // opts (continuing a written note): { holder (its entry), id, text, done, cont: true }
   function startDraft(line, opts = null) {
     if (draft) commitDraft(false, true);
     const cont = !!opts?.cont;
@@ -455,7 +455,6 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     if (!draft) return;
     const d = draft;
     let text = d.text.trim();
-    if (!text && d.id && !d.cont) { setDraftText(d.orig); text = d.orig; }   // rewrite left empty: put the old words back
     release(DRAFT);
     draft = null;
     if (text) {
@@ -551,15 +550,6 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       announce(note.text === prev.text ? `Not done: ${note.text}` : `Rewrote: ${note.text}`);
     }
   });
-  function rewrite(id) {
-    if (draft) commitDraft(false, true);
-    const e = entries.get(id), n = notes.get(id); if (!e || !n) return;
-    entries.delete(id); release(id);
-    const old = { ...e };                      // erase works on a copy, so new letters can't be caught by it
-    e.glyphs = []; e.strike = null;
-    enqueue(() => erase(old, { keepNum: true }));
-    startDraft(e.start, { holder: e, id, text: n.text, done: n.done });
-  }
   // Click a written note: the pencil goes to the end of it and you carry on writing.
   function continueNote(id) {
     if (draft) commitDraft(false, true);
@@ -673,7 +663,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   // ---------- overlay UI (actions menu, hint, skip) ----------
   const live = Object.assign(document.createElement('p'), { className: 'sr' }); live.setAttribute('aria-live', 'polite'); stage.append(live);
   function announce(t) { live.textContent = t; }
-  const ui = deskUI(stage, notes, { phone, skip, rewrite, more: continueNote, before: () => { if (draft) commitDraft(false); }, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
+  const ui = deskUI(stage, notes, { phone, skip, more: continueNote, before: () => { if (draft) commitDraft(false); }, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
 
   // ---------- render loop ----------
   const q = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0);
@@ -708,14 +698,13 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
 }
 
 // ---------- overlay controls for the desk ----------
-function deskUI(stage, notes, { phone, skip, rewrite, more, before, onClose }) {
+function deskUI(stage, notes, { phone, skip, more, before, onClose }) {
   const wrap = document.createElement('div');
   wrap.className = 'sp-overlay';
   wrap.innerHTML = `
     <div class="sp-menu" role="menu" hidden>
       <button type="button" role="menuitem" data-act="more">Continue</button>
       <button type="button" role="menuitem" data-act="done"></button>
-      <button type="button" role="menuitem" data-act="edit">Rewrite</button>
       <button type="button" role="menuitem" data-act="erase">Erase</button>
     </div>
     <button type="button" class="sp-skip" hidden>Skip <span aria-hidden="true">»</span></button>
@@ -727,12 +716,11 @@ function deskUI(stage, notes, { phone, skip, rewrite, more, before, onClose }) {
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !menuFor) return;
     const id = menuFor, act = b.dataset.act;
-    closeMenu(act !== 'edit' && act !== 'more');
+    closeMenu(act !== 'more');
     if (act === 'more') { more(id); return; }
     before();
     if (act === 'done') notes.update(id, { done: !notes.get(id).done });
     else if (act === 'erase') notes.remove(id);
-    else if (act === 'edit') rewrite(id);
   });
   menu.addEventListener('keydown', (e) => {
     const items = [...menu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
