@@ -53,7 +53,7 @@ const wordmark = name || 'Your Name';
 const initials = (name || 'Y N').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 const ORIGIN = `https://${site.domain}`;
-function layout({ route, title, description, body, depth = route.split('/').filter(Boolean).length, noindex = false, jsonld = null }) {
+function layout({ route, title, description, body, depth = route.split('/').filter(Boolean).length, noindex = false, jsonld = null, app = null }) {
   const up = '../'.repeat(depth + 1); // site/<route>/index.html -> project root
   const nav = site.nav.filter((n) => !n.primary).map((n) => {
     const cur = n.href === route || (n.href !== '/' && route.startsWith(n.href));
@@ -86,9 +86,14 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : `<link rel="canonical" 
 <meta name="twitter:card" content="summary_large_image">${jsonld ? `\n<script type="application/ld+json">${JSON.stringify(jsonld).replace(/</g, '\\u003c')}</script>` : ''}
 <script>${"document.documentElement.classList.add('js')"}</script>
 <link rel="stylesheet" href="${up}src/style.css">
-<script type="module" src="${up}src/main.js"></script>
+${app ? `<link rel="stylesheet" href="${up}${app.css}">
+<script type="module" src="${up}${app.js}"></script>` : `<script type="module" src="${up}src/main.js"></script>`}
 </head>
-<body>
+<body${app ? ' class="app"' : ''}>${app ? `
+${body}
+</body>
+</html>
+` : `
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
   <div class="bar">
@@ -103,7 +108,7 @@ ${body}
 ${footer(route)}
 </body>
 </html>
-`;
+`}`;
 }
 
 // Footer: the dot-matrix sign-off, then a panel of links styled like the top bar, at its width.
@@ -207,6 +212,7 @@ for (const p of projects) {
       <p class="kicker in d1">${esc(p.status)}</p>
       <h1 class="title in d1">${esc(p.title)} <span class="grey">${esc(p.tagline || '')}</span></h1>
       <p class="lede in d2">${t(p.summary)}</p>
+      ${p.demo ? `<p class="hero-ctas demo-cta in d3">${btn(p.demo, p.demoLabel || 'Try the demo')}</p>` : ''}
     </div>
     <div class="project-art in d2" data-art="${ART[p.slug]?.[0] || ''}" data-seed="${ART[p.slug]?.[1] || 3}">${art(p)}</div>
   </header>
@@ -214,6 +220,28 @@ for (const p of projects) {
 </article>`,
   });
 }
+
+// Spatial UI: notes demo (a full-height app page, no site header or footer)
+write('/work/spatial-ui/demo/', {
+  title: 'Spatial UI — Notes demo', description: 'A notes app you use by writing, striking through and erasing on paper, seen in first person. With a plain view of the same app.',
+  app: { css: 'src/spatial/demo.css', js: 'src/spatial/demo.js' },
+  body: `<div class="sp-app" data-mode="">
+  <header class="sp-top">
+    <div class="sp-bar">
+      <a class="sp-back" href="/work/spatial-ui/">← <span>Spatial UI</span></a>
+      <h1 class="sp-title">Notes</h1>
+      <div class="sp-modes" role="group" aria-label="View">
+        <button type="button" data-mode="3d" aria-pressed="false">3D</button>
+        <button type="button" data-mode="plain" aria-pressed="false">Plain</button>
+      </div>
+    </div>
+  </header>
+  <p class="sp-note" role="status" hidden></p>
+  <div class="sp-desk" hidden></div>
+  <div class="sp-plain wrap" hidden></div>
+  <noscript><p class="sp-note">This demo needs JavaScript.</p></noscript>
+</div>`,
+});
 
 // About
 const about = read(C('about.md'));

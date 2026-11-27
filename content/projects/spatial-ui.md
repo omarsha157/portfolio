@@ -6,6 +6,8 @@ status: In progress
 tagline: "Everyday apps, rebuilt as spaces you act in."
 summary: "An experiment in replacing flat app interfaces with first-person 3D scenes where you do the real action: a notes app where your hand writes, strikes through and erases on paper, or a shop where adding to cart means putting the item in the cart."
 description: "An in-progress experiment: everyday app interfaces rebuilt as first-person 3D scenes in the browser, starting with a notes app."
+demo: /work/spatial-ui/demo/
+demoLabel: Try the notes demo
 draft: true
 ---
 

@@ -304,3 +304,4 @@ main:focus { outline: none; }
 .dot-title, .dot-xl, .dot-num, .dot-md, .kicker, .cap-label, .col-h,
 .foot-cols, .panel-top, .panel-bottom, .elsewhere, [data-art] { -webkit-user-select: none; user-select: none; }
 .hero + .features { padding-top: 0; }
+.demo-cta { justify-content: flex-start; margin-top: 28px; }

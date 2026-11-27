@@ -1,0 +1,60 @@
+/* Spatial UI demo: a full-height app page in the site's look. */
+body.app { height: 100dvh; overflow: hidden; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sp-app { height: 100dvh; display: flex; flex-direction: column; }
+.sp-top { display: flex; align-items: center; gap: 12px; padding: 10px var(--gutter); }
+.sp-bar { flex: 1; display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--white) 88%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 14px; min-width: 0; }
+.sp-back { color: var(--grey); text-decoration: none; font-size: 14.5px; white-space: nowrap; }
+.sp-back:hover { color: var(--ink); }
+.sp-title { margin: 0 auto 0 0; font: 800 1.15rem/1 var(--dot); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+.sp-modes { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.sp-modes button { font: 500 14px/1 var(--sans); border: 0; background: none; color: var(--grey); padding: 9px 14px; border-radius: 7px; cursor: pointer; }
+.sp-modes button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+.sp-modes button:disabled { cursor: not-allowed; text-decoration: line-through; }
+.sp-note { margin: 0 var(--gutter) 8px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: 14.5px; }
+
+/* 3D desk: the stage takes the space; the writing bar sits under it. */
+.sp-desk { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sp-desk[hidden], .sp-plain[hidden] { display: none; }
+.sp-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.sp-desk.loading .sp-stage::after, .sp-desk.loading::before { content: "Opening the notebook…"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--grey); font-size: 15px; }
+.sp-desk.loading { position: relative; }
+.sp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; outline: none; }
+.sp-canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.sp-overlay { position: absolute; inset: 0; pointer-events: none; }
+.sp-overlay > * { pointer-events: auto; }
+.sp-menu { position: absolute; display: flex; gap: 4px; padding: 5px; background: var(--white); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(18, 18, 17, .12); }
+.sp-menu[hidden] { display: none; }
+.sp-menu button { font: 500 14.5px/1 var(--sans); border: 0; background: none; padding: 11px 14px; border-radius: 8px; cursor: pointer; color: var(--ink); }
+.sp-menu button:hover, .sp-menu button:focus-visible { background: var(--bg); }
+.sp-menu [data-act="erase"] { color: #b23c18; }
+.sp-skip { position: absolute; right: var(--gutter); top: 12px; font: 500 14px/1 var(--sans); background: var(--white); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+.sp-skip[hidden] { display: none; }
+.sp-write { padding: 10px var(--gutter) max(14px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+.sp-row { display: flex; gap: 8px; max-width: 760px; margin: 0 auto; }
+.sp-row input, .pl-add input, .pl-edit input { flex: 1; min-width: 0; background: var(--white); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 12px 14px; font: inherit; }
+.sp-row input:focus, .pl-add input:focus, .pl-edit input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(18, 18, 17, .08); }
+.sp-row .btn, .pl-add .btn { flex: none; }
+.sp-msg, .sp-editing { max-width: 760px; margin: 0 auto 8px; font-size: 14px; color: var(--grey); }
+.sp-msg:empty { display: none; }
+.sp-editing[hidden] { display: none; }
+.sp-editing button { font: inherit; background: none; border: 0; text-decoration: underline; color: var(--ink); cursor: pointer; padding: 0 4px; }
+
+/* Plain view */
+.sp-plain { flex: 1; overflow: auto; padding-top: 24px; padding-bottom: 40px; width: 100%; max-width: 760px; margin: 0 auto; }
+.pl-add { display: flex; gap: 8px; margin-bottom: 20px; }
+.pl-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.pl-item { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pl-check { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 6px 0; cursor: pointer; }
+.pl-check input { width: 20px; height: 20px; accent-color: var(--ink); flex: none; }
+.pl-text { overflow-wrap: anywhere; }
+.pl-item.done .pl-text { text-decoration: line-through; color: var(--grey); }
+.pl-btn { font: 500 14px/1 var(--sans); background: none; border: 1px solid transparent; border-radius: 8px; padding: 9px 10px; color: var(--grey); cursor: pointer; }
+.pl-btn:hover { color: var(--ink); border-color: var(--line); }
+.pl-btn.strong { color: var(--ink); border-color: var(--line); background: var(--white); }
+.pl-edit { flex: 1; display: flex; gap: 6px; align-items: center; }
+.pl-empty { color: var(--grey); }
+@media (max-width: 480px) {
+  .sp-back span { display: none; }
+  .sp-modes button { padding: 9px 11px; }
+}
