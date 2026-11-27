@@ -8,7 +8,7 @@ export function mountPlain(root, notes) {
   root.innerHTML = `
     <form class="pl-add">
       <label class="sr" for="pl-new">New note</label>
-      <input id="pl-new" name="text" autocomplete="off" maxlength="200" placeholder="Write a note">
+      <input id="pl-new" name="text" autocomplete="off" placeholder="Write a note">
       <button class="btn" type="submit"><span class="btn-icon" aria-hidden="true">+</span>Add</button>
     </form>
     <ul class="pl-list" aria-label="Notes"></ul>
@@ -23,7 +23,7 @@ export function mountPlain(root, notes) {
     list.innerHTML = all.map((n) => editing === n.id
       ? `<li class="pl-item editing" data-id="${n.id}">
           <form class="pl-edit"><label class="sr" for="pl-e-${n.id}">Edit note</label>
-            <input id="pl-e-${n.id}" name="text" value="${esc(n.text)}" maxlength="200" autocomplete="off">
+            <input id="pl-e-${n.id}" name="text" value="${esc(n.text)}" autocomplete="off">
             <button type="submit" class="pl-btn strong">Save</button><button type="button" class="pl-btn" data-act="cancel">Cancel</button></form></li>`
       : `<li class="pl-item${n.done ? ' done' : ''}" data-id="${n.id}">
           <label class="pl-check"><input type="checkbox" data-act="done"${n.done ? ' checked' : ''}><span class="sr">Done: </span><span class="pl-text">${esc(n.text)}</span></label>

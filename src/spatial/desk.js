@@ -369,7 +369,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   // backspace and a word moving to the next line only touch the letters that change.
   let draft = null, adopt = null;
   const typer = document.createElement('input');
-  Object.assign(typer, { className: 'sp-typer', autocomplete: 'off', maxLength: 200, spellcheck: false });
+  Object.assign(typer, { className: 'sp-typer', autocomplete: 'off', spellcheck: false });
   typer.setAttribute('autocapitalize', 'sentences'); typer.setAttribute('enterkeyhint', 'enter');
   typer.setAttribute('aria-label', 'Write on the selected line. Enter starts a new note, Escape finishes.');
   stage.append(typer);
