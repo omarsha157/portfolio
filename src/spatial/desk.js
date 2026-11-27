@@ -14,6 +14,8 @@ const S = XH / font.xHeight;                 // font units -> metres
 const PAPER_Y = 0.011;                       // top of the paper above the desk
 const INK_W = 0.0007;                        // pencil line width
 const WRITE_SPEED = 0.16, TRAVEL_SPEED = 0.45, LIFT = 0.004;
+// Actions take the same time however long the note is: erasing rubs faster over a longer note, the strike line is drawn faster over a longer one.
+const ERASE_TIME = 0.9, STRIKE_TIME = 0.45;
 const C = { desk: 0xe3dfd6, paper: 0xfbfaf6, rule: '#dcd7cd', margin: 'rgba(228,87,46,.45)', ink: 0x1a1a18, cover: 0x121211, wood: 0xe6d8bd, accent: 0xe4572e };
 const LAYOUT_KEY = 'spatial-ui:desk';
 
@@ -257,10 +259,11 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   // While you type, the pencil speeds up when it falls behind your keystrokes.
   const pace = () => (draft ? Math.min(5, 1 + pending * 0.6) : 1);
 
+  // Long trips are capped at 0.32 s, so every action starts on time wherever the pencil was.
   async function travel(x, y, h = LIFT, speed = TRAVEL_SPEED) {
     const x0 = tip.x, y0 = tip.y, h0 = tip.h, d = Math.hypot(x - x0, y - y0);
     const arc = Math.min(0.012, d * 0.25);
-    await tween(Math.max(0.04, d / (speed * pace())), (t) => { const e = ease(t); tip.x = x0 + (x - x0) * e; tip.y = y0 + (y - y0) * e; tip.h = h0 + (h - h0) * e + Math.sin(Math.PI * t) * arc; });
+    await tween(Math.min(0.32, Math.max(0.04, d / speed)) / pace(), (t) => { const e = ease(t); tip.x = x0 + (x - x0) * e; tip.y = y0 + (y - y0) * e; tip.h = h0 + (h - h0) * e + Math.sin(Math.PI * t) * arc; });
   }
   async function press(h) { const h0 = tip.h; await tween(0.05 / pace(), (t) => { tip.h = h0 + (h - h0) * t; }); }
   async function setTool(t) {
@@ -270,15 +273,17 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     await tween(0.42, (k) => { flip = f0 + (f1 - f0) * ease(k); });
     tool = t;
   }
-  async function draw(ink) {
+  async function draw(ink, fixed = 0) {
     await setTool('pen');
+    const length = ink.strokes.reduce((a, s) => a + s.cum[s.cum.length - 1], 0);
+    const speed = fixed ? length / fixed : WRITE_SPEED;
     for (const s of ink.strokes) {
       const [sx, sy] = s.pts[0];
       if (Math.hypot(sx - tip.x, sy - tip.y) > 0.0015 || tip.h > 0.001) { await travel(sx, sy, LIFT); await press(0); }
       const total = s.cum[s.cum.length - 1];
       let dist = 0;
       await frame((dt) => {
-        dist = Math.min(total, dist + dt * WRITE_SPEED * pace());
+        dist = Math.min(total, dist + dt * speed * pace());
         let i = 1; while (i < s.cum.length - 1 && s.cum[i] < dist) i++;
         const a = s.pts[i - 1], b = s.pts[i], seg = s.cum[i] - s.cum[i - 1] || 1, k = (dist - s.cum[i - 1]) / seg;
         tip.x = a[0] + (b[0] - a[0]) * k; tip.y = a[1] + (b[1] - a[1]) * k; tip.h = 0;
@@ -292,18 +297,20 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   async function erase(e, { keepNum = false } = {}) {
     await setTool('eraser');
     const inks = [...(e.glyphs || []).map((g) => g.ink), e.strike, keepNum ? null : e.num?.ink].filter(Boolean);
-    for (let i = 0; i < e.lines.length; i++) {
-      const y = baseline(e.start + i) - XH * 0.5, x0 = !keepNum && i === 0 ? LEFT - 0.03 : LEFT - 0.006, x1 = LEFT + Math.max(e.lines[i].width, 0.01) + 0.006;
-      await travel(x0, y, LIFT); await press(0);
-      const len = x1 - x0; let p = 0;
-      await frame((dt) => {
-        p = Math.min(1, p + dt * 0.11 / len);
-        tip.x = x0 + len * p; tip.y = y + Math.sin(p * len * 900) * GAP * 0.32; tip.h = 0;
-        for (const ink of inks) ink.rub(tip.x, tip.y, 0.0048, dt * 7);
-        return p >= 1;
-      });
-      await press(LIFT);
-    }
+    // One continuous rub over every line, in a fixed time: the eraser runs along each line and drops to the next without lifting.
+    const rows = e.lines.map((ln, i) => ({ y: baseline(e.start + i) - XH * 0.5, x0: !keepNum && i === 0 ? LEFT - 0.03 : LEFT - 0.006, x1: LEFT + Math.max(ln.width, 0.01) + 0.006 }));
+    const total = rows.reduce((a, r) => a + (r.x1 - r.x0), 0);
+    await travel(rows[0].x0, rows[0].y, LIFT); await press(0);
+    let p = 0;
+    await frame((dt) => {
+      p = Math.min(1, p + dt / ERASE_TIME);
+      let d = p * total, r = rows[0];
+      for (const row of rows) { r = row; const w = row.x1 - row.x0; if (d <= w) break; d -= w; }
+      tip.x = r.x0 + Math.min(d, r.x1 - r.x0); tip.y = r.y + Math.sin(tip.x * 900) * GAP * 0.32; tip.h = 0;
+      for (const ink of inks) ink.rub(tip.x, tip.y, 0.0048, dt * 7 * Math.max(1, total / ERASE_TIME / 0.11));
+      return p >= 1;
+    });
+    await press(LIFT);
     for (const ink of inks) ink.dispose();
     e.glyphs = []; e.strike = null;
     if (!keepNum) e.num = null;
@@ -436,7 +443,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       if (d.id) { entries.set(d.id, e); claim(d.id, e.start, e.lines.length); adopt = { id: d.id }; notes.update(d.id, { text }); }
       else notes.add(text);
       adopt = null;
-      if (d.done && !e.strike) { e.strike = addInk(strikeStrokes(e.lines, e.start)); enqueue(() => draw(e.strike)); }
+      if (d.done && !e.strike) { e.strike = addInk(strikeStrokes(e.lines, e.start)); enqueue(() => draw(e.strike, STRIKE_TIME)); }
       saveLayout();
       enqueue(renumber);
     } else if (d.cont) {                       // you rubbed out every letter of a note: it's gone
@@ -491,7 +498,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
       const e = entries.get(note.id); if (!e) return;
       if (note.text === prev.text && note.done && !prev.done) {             // tick: strike through
         const s = addInk(strikeStrokes(e.lines, e.start)); e.strike = s;
-        enqueue(() => draw(s)); announce(`Done: ${note.text}`);
+        enqueue(() => draw(s, STRIKE_TIME)); announce(`Done: ${note.text}`);
         return;
       }
       // Un-ticked, or changed somewhere else: rub the note out and write it again.
@@ -506,7 +513,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
         await erase(old, { keepNum: start >= 0 });
         if (start < 0) return;
         placeInk(next, note.text, false); await drawGlyphs(next.glyphs);
-        if (note.done) { next.strike = addInk(strikeStrokes(next.lines, next.start)); await draw(next.strike); }
+        if (note.done) { next.strike = addInk(strikeStrokes(next.lines, next.start)); await draw(next.strike, STRIKE_TIME); }
       });
       enqueue(renumber);
       announce(note.text === prev.text ? `Not done: ${note.text}` : `Rewrote: ${note.text}`);
