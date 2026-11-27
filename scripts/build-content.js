@@ -231,7 +231,7 @@ write('/work/spatial-ui/demo/', {
       <a class="sp-back" href="/work/spatial-ui/">← <span>Spatial UI</span></a>
       <h1 class="sp-title">Notes</h1>
       <div class="sp-modes" role="group" aria-label="View">
-        <button type="button" data-mode="3d" aria-pressed="false">3D</button>
+        <button type="button" data-mode="3d" aria-pressed="false">Spatial</button>
         <button type="button" data-mode="plain" aria-pressed="false">Plain</button>
       </div>
     </div>

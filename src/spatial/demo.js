@@ -1,4 +1,4 @@
-// Spatial UI demo page: one notes core, two views (3D desk, plain list), switchable.
+// Spatial UI demo page: one notes core, two views (spatial desk, plain list), switchable.
 import { createNotes } from './notes.js';
 import { mountPlain } from './plain.js';
 
@@ -17,7 +17,7 @@ const phone = matchMedia('(max-width: 700px), (pointer: coarse)').matches;
 const show = (t) => { status.textContent = t; status.hidden = !t; };
 if (!hasWebGL) {
   const b = buttons.find((x) => x.dataset.mode === '3d');
-  b.disabled = true; b.title = 'Needs WebGL, which this browser has turned off';
+  b.disabled = true; b.title = 'Spatial needs WebGL, which this browser has turned off';
 }
 
 let current = null, dispose = null, token = 0;
@@ -39,14 +39,14 @@ async function setMode(mode) {
     dispose = () => desk.dispose();
   } catch (err) {
     console.error(err);
-    if (my === token) { show('The 3D view couldn’t start here, so this is the plain view.'); current = null; setMode('plain'); }
+    if (my === token) { show('The spatial view couldn’t start here, so this is the plain view.'); current = null; setMode('plain'); }
   } finally { deskEl.classList.remove('loading'); }
 }
 buttons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 
 const saved = store.get('spatial-ui:mode');
 setMode(saved || (hasWebGL && !reduced ? '3d' : 'plain')).then(() => {
-  if (!hasWebGL) show('This browser has WebGL turned off, so the 3D view isn’t available. The plain view has every feature.');
+  if (!hasWebGL) show('This browser has WebGL turned off, so the spatial view isn’t available. The plain view has every feature.');
   // First visit: write two notes and tick one, so the idea is visible straight away.
   if (!store.get('spatial-ui:seeded') && notes.list().length === 0) {
     store.set('spatial-ui:seeded', '1');

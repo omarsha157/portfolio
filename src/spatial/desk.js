@@ -341,7 +341,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   });
 
   // ---------- camera, input, picking ----------
-  const target = new THREE.Vector3(0, PAPER_Y, 0.006), look = target.clone(), sway = { x: 0, y: 0, tx: 0, ty: 0 };
+  const target = new THREE.Vector3(0, PAPER_Y, 0.006), look = target.clone();
   let dist = 0.5, elev = 1;
   const corners = [[0, 0], [PAGE_W, 0], [0, PAGE_H], [PAGE_W, PAGE_H]].map(([x, y]) => toWorld(x, y, 0));
   function place(d, yaw = 0, pitch = elev) {
@@ -391,7 +391,6 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
 
   const onMove = (e) => {
     const r = canvas.getBoundingClientRect();
-    sway.tx = ((e.clientX - r.left) / r.width - 0.5) * 2; sway.ty = ((e.clientY - r.top) / r.height - 0.5) * 2;
     if (e.pointerType === 'mouse' && !ui.menuOpen()) { const p = pageAt(e.clientX, e.clientY); highlight(p ? p.line : -1); canvas.style.cursor = p && owner[p.line] ? 'pointer' : ''; }
     dirty = true;
   };
@@ -416,7 +415,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('keydown', onKey);
-  canvas.addEventListener('pointerleave', () => { sway.tx = sway.ty = 0; if (!ui.menuOpen()) highlight(-1); });
+  canvas.addEventListener('pointerleave', () => { if (!ui.menuOpen()) highlight(-1); });
 
   // ---------- overlay UI (input bar, actions menu, status) ----------
   const live = Object.assign(document.createElement('p'), { className: 'sr' }); live.setAttribute('aria-live', 'polite'); stage.append(live);
@@ -427,23 +426,16 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   }, skip, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
 
   // ---------- render loop ----------
-  const hp = new THREE.Vector3(), q = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0);
+  const q = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0);
   let raf = 0, last = performance.now();
   function loop(now) {
     raf = requestAnimationFrame(loop);
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     for (const a of [...anims]) if (a.fn(dt)) { anims.delete(a); a.resolve(); }
     const moving = anims.size > 0;
-    sway.x += (sway.tx - sway.x) * Math.min(1, dt * 3); sway.y += (sway.ty - sway.y) * Math.min(1, dt * 3);
-    const swaying = Math.abs(sway.tx - sway.x) + Math.abs(sway.ty - sway.y) > 0.002;
-    if (!moving && !swaying && !dirty) return;
+    if (!moving && !dirty) return;
     dirty = false;
-    // Head: looks a little toward the pencil while it works, and follows the pointer slightly.
-    const tx = THREE.MathUtils.clamp(tip.x, 0, PAGE_W), ty = THREE.MathUtils.clamp(tip.y, TOP, PAGE_H);
-    toWorld(tx, ty, 0, hp);
-    look.lerp(target.clone().lerp(hp, busy() ? 0.08 : 0.03), Math.min(1, dt * 2.5));
-    const yaw = sway.x * 0.03, pitch = elev - sway.y * 0.02;
-    place(dist, yaw, pitch);
+    place(dist);                               // the notebook never moves; only the pencil does
     // The pencil follows the point touching the paper and flips to use its eraser.
     toWorld(tip.x, tip.y, tip.h, rig.position);
     pivot.quaternion.copy(q.setFromAxisAngle(axisX, Math.PI * ease(flip)));
