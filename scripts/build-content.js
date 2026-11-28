@@ -121,6 +121,7 @@ function footer(route) {
   const work = col('Projects', projects.map((p) => li(p.href, p.title)), ' wide-only');
   const elsewhere = col('Elsewhere', [
     ...(isTodo(site.email) ? [] : [li(`mailto:${site.email}`, 'Email')]),
+    ...(site.resume ? [li(site.resume, 'Resume (PDF)')] : []),
     ...site.links.filter(ok).map((l) => li(l.url, l.label, true)),
   ]);
   return `<footer class="foot${onContact ? ' foot-plain' : ''}">
@@ -302,6 +303,10 @@ write('/contact/', {
       <p class="cap-label">Elsewhere</p>
       <ul class="elsewhere">${site.links.map((l) => `<li>${isTodo(l.url) ? `${esc(l.label)} <span class="ph">${esc(l.url.replace(TODO_RE, '$1'))}</span>` : `<a href="${esc(l.url)}" rel="me noopener"><span>${esc(l.label)}</span><span class="handle">${esc(handle(l.url))}</span>${arrow}</a>`}</li>`).join('')}</ul>
     </div>
+    ${site.resume ? `<div class="side-block">
+      <p class="cap-label">Resume</p>
+      <ul class="elsewhere"><li><a href="${esc(site.resume)}"><span>Resume</span><span class="handle">PDF</span>${arrow}</a></li></ul>
+    </div>` : ''}
     <div class="side-block">
       <p class="cap-label">Based in</p>
       <p class="side-text">${t(site.location)} · IST (UTC+5:30)</p>
