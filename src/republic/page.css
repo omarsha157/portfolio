@@ -36,3 +36,12 @@
 .rp-book { margin: 14px 0 0; padding: 20px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; font-family: Georgia, "Times New Roman", serif; }
 .rp-book h4 { font-size: 1.35rem; margin: 2px 0 10px; }
 .rp-book p { font-size: 16px; line-height: 1.6; }
+.rp-exp { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin: 16px 0; max-width: 44rem; }
+.rp-exp p { margin: 0 0 8px; }
+.rp-exp .rp-country { font: 800 clamp(1.6rem, 3.5vw, 2rem)/1 var(--dot); text-transform: uppercase; margin: 4px 0 10px; overflow-wrap: anywhere; }
+.rp-say { margin: 12px 0 0; padding: 12px 16px; border-left: 3px solid var(--accent); background: var(--white); border-radius: 0 12px 12px 0; font-family: Georgia, "Times New Roman", serif; max-width: 44rem; }
+.rp-say p { margin: 0 0 6px; font-size: 16px; line-height: 1.5; }
+.rp-say footer { font: 13px/1.4 var(--sans); color: var(--grey); }
+.rp-fame { max-width: 44rem; padding-left: 1.4em; }
+.rp-fame li { margin: 4px 0; }
+.rp-fame span { color: var(--grey); font-size: 14px; }

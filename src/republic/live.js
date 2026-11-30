@@ -495,6 +495,7 @@ function buildCity(scene, layout, regionsData, lite, era = 'modern') {
   // what the labels say, by era
   const names = MED ? { palace: 'Castle', museum: 'Treasury', library: 'Cathedral', paper: 'Crier', prison: 'Dungeon' }
     : IND ? { palace: 'Parliament', museum: 'Gallery', library: 'Library', paper: 'Printing works', prison: 'Gaol' }
+    : era === 'free' ? { palace: 'Assembly hall', museum: 'Gallery', library: 'Library', paper: 'Commons press', prison: 'Meeting house' }
     : { palace: 'Palace', museum: 'Museum', library: 'Library', paper: 'Paper', prison: 'Prison' };
   return { meshes, batches: B, spots, flag, frames, paperSign, fieldsIdx, gy, rail, names, era };
 }
@@ -695,7 +696,7 @@ export function mount(host, { get, openCitizen }) {
       regionsData = s.regions;
       layout = buildLayout(s.regions.length);
       city = buildCity(scene, layout, s.regions, lite, era);
-      bgDay.set(era === 'industrial' ? 0xdcd7cd : C.ground);   // the industrial sky is a little smoggy
+      bgDay.set(era === 'industrial' ? 0xdcd7cd : era === 'free' ? 0xdde6d6 : C.ground);   // the industrial sky is a little smoggy; the free world greener
       people = buildPeople(scene, lite);
       buildEffects();
       buildLabels();

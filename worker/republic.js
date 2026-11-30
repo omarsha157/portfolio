@@ -14,11 +14,14 @@
 //   GET /api/republic/<w>/art/<id>.svg        one picture (1 day)
 //   GET /api/republic/<w>/books/<id>          one book (1 h)
 //   GET /api/republic/<w>/history             a row a day (5 min)
+//   GET /api/republic/<w>/experiment          an experiment world's rules, rounds, changes (1 min)
+//   GET /api/republic/camp                    the Camp, published worlds' minds only (1 min)
+//   GET /api/republic/fame                    the best held-out scores (5 min)
 //
 // If the secret REPUBLIC_ORIGIN_KEY is set, it is sent as x-republic-key
 // (the API's optional lock).
-const PATHS = /^(worlds|(main|w\d{1,4})\/(live|people|index|history|papers\/\d{1,7}|books\/b\d{1,9}|art\/a\d{1,9}\.svg))$/;
-const TTL = { worlds: 30, live: 15, people: 300, index: 60, history: 300, papers: 3600, books: 3600, art: 86400 };
+const PATHS = /^(worlds|camp|fame|(main|w\d{1,4})\/(live|people|index|history|experiment|papers\/\d{1,7}|books\/b\d{1,9}|art\/a\d{1,9}\.svg))$/;
+const TTL = { worlds: 30, camp: 60, fame: 300, live: 15, people: 300, index: 60, history: 300, experiment: 60, papers: 3600, books: 3600, art: 86400 };
 const SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'";
 
 const json = (body, status, ttl = 0) => new Response(JSON.stringify(body), {
@@ -37,12 +40,13 @@ export async function republic(request, env, ctx) {
   const cache = caches.default, hit = await cache.match(key);
   if (hit) return hit;
 
-  const kind = m[1] === 'worlds' ? 'worlds' : m[3].split('/')[0].replace(/\..*$/, '');
+  const top = ['worlds', 'camp', 'fame'].includes(m[1]);
+  const kind = top ? m[1] : m[3].split('/')[0].replace(/\..*$/, '');
   const ttl = TTL[kind] ?? 60;
   const origin = env.REPUBLIC_ORIGIN.replace(/\/+$/, '');
   let r;
   try {
-    r = await fetch(`${origin}/${m[1] === 'worlds' ? 'worlds' : `w/${m[2]}/${m[3]}`}`, {
+    r = await fetch(`${origin}/${top ? m[1] : `w/${m[2]}/${m[3]}`}`, {
       headers: env.REPUBLIC_ORIGIN_KEY ? { 'x-republic-key': env.REPUBLIC_ORIGIN_KEY } : {},
       signal: AbortSignal.timeout(10e3),
     });

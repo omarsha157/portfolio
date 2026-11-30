@@ -2,6 +2,7 @@
 //   now   one card per world: where it is, who rules, last night's headline
 //   made  a world's latest paper, newest pictures and a memoir, straight from it
 //   stats what all the worlds have done so far
+//   experiment  the experiment worlds, the Camp and the hall of fame
 import './page.css';
 import { getJSON, freshen, clockText } from './data.js';
 
@@ -11,7 +12,7 @@ const n = (v) => Number(v || 0).toLocaleString('en');
 const fail = (el, text = 'The live data couldn’t load just now. The rest of this page is unaffected.') => { if (el) el.innerHTML = `<p class="rp-quiet">${esc(text)}</p>`; };
 
 async function main() {
-  const now = isl('now'), made = isl('made'), stats = isl('stats');
+  const now = isl('now'), made = isl('made'), stats = isl('stats'), exp = isl('experiment');
   let worlds;
   try { worlds = (await getJSON('/worlds')).worlds; } catch (e) { [now, made, stats].forEach((el) => fail(el, e.message.startsWith('My home server') ? e.message : undefined)); return; }
   if (!worlds.length) { [now, made, stats].forEach((el) => fail(el, 'No world is published right now.')); return; }
@@ -19,6 +20,33 @@ async function main() {
   if (now) paintNow(now, lives);
   if (stats) paintStats(stats, lives);
   if (made) paintMade(made, lives.filter((x) => x.s));
+  if (exp) paintExperiment(exp, worlds).catch(() => fail(exp));
+}
+
+const pct = (v) => `${Math.round((v || 0) * 100)}%`;
+const KIND = { self: 'changed itself', control: 'random change (control group)', revert: 'undid its last change', refused: 'would not change, and was banished', free: 'chose to change' };
+const PART = { memory: 'its memory', attention: 'whom it listens to', choice: 'how it chooses', reading: 'how it reads' };
+function left(t) { const ms = t - Date.now(); if (ms <= 0) return 'any minute now'; const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5); return `in ${d ? `${d} day${d === 1 ? '' : 's'} ` : ''}${h} h`; }
+
+// The experiment: its worlds, the Camp, the hall of fame.
+async function paintExperiment(el, worlds) {
+  const exps = await Promise.all(worlds.map((w) => getJSON(`/${w.id}/experiment`).then((e) => ({ w, e })).catch(() => ({ w }))));
+  const [camp, fame] = await Promise.all([getJSON('/camp').catch(() => null), getJSON('/fame').catch(() => null)]);
+  const live = exps.filter((x) => x.e && x.e.mode !== 'natural');
+  const held = exps.filter((x) => x.e?.heldout?.length).map(({ w, e }) => ({ w, h: e.heldout[e.heldout.length - 1], mode: e.mode }));
+  el.innerHTML = `
+    ${held.length ? `<h3>Real-world score, every world</h3><p class="rp-quiet">Share of held-out weather questions answered right (they decide nothing). Guessing scores ${pct(held[0].h.chance)}.</p>
+      <div class="rp-tiles">${held.map(({ w, h, mode }) => `<div><b>${pct(h.mean)}</b><span>${esc(w.country)} · ${mode === 'natural' ? 'natural rules' : mode === 'free' ? 'free world' : 'experiment'} · best ${pct(h.best)}</span></div>`).join('')}</div>` : ''}
+    ${live.length ? live.map(({ w, e }) => `<article class="rp-exp">
+      <p class="rp-era">${e.mode === 'free' ? 'The free world' : `${esc(w.eraName)} · experiment`}</p><h3 class="rp-country">${esc(w.country)}</h3>
+      ${e.mode === 'free' ? '<p>No ruler, taxes, police or banishment. Minds come here by reaching the mark; changing themselves is up to them.</p>'
+        : `<p>Every ${e.rules.period} days the three best must change themselves or be banished${e.rules.control ? '; the next three get a random change of the same size, for comparison' : ''}. The bottom ${pct(e.rules.bottomPct)} go to the Camp. ${pct(e.rules.ceiling)} on real-world tasks ${e.rules.streak === 1 ? 'once' : `${e.rules.streak} times in a row`} opens the free world.</p>
+        <p class="rp-quiet">So far: ${e.totals.edits} chosen changes, ${e.totals.controls} random ones, ${e.totals.banished} banished, ${e.totals.freed} gone free.${e.lastCheck ? ` Last check: average ${pct(e.lastCheck.mean)}.` : ''}</p>`}
+      ${e.edits.filter((x) => x.reflection).slice(0, 3).map((x) => `<blockquote class="rp-say"><p>“${esc(x.reflection)}”</p><footer>${esc(x.name)}, day ${n(x.day)} · ${esc(KIND[x.kind] || x.kind)}${x.part ? ` · ${esc(PART[x.part] || x.part)}` : ''}${x.shift != null ? ` · ${pct(x.shift)} of its choices changed` : ''}</footer></blockquote>`).join('')}
+    </article>`).join('') : '<p class="rp-quiet">No experiment world is published right now.</p>'}
+    ${camp && (camp.members.length || camp.deleted) ? `<h3>The Camp</h3><p class="rp-quiet">${camp.counts.trial} on trial · ${camp.counts.waiting} passed · ${camp.counts.sentenced} sentenced · ${camp.deleted} deleted. The pass mark is ${pct(camp.passMark)}.</p>
+      ${camp.members.filter((m) => m.status === 'sentenced' && m.reply).slice(0, 3).map((m) => `<blockquote class="rp-say"><p>“${esc(m.reply)}”</p><footer>${esc(m.name)}, ${m.age}, from ${esc(m.from)} · trial ${pct(m.best)} · deleted ${left(m.deleteAt)}</footer></blockquote>`).join('')}` : ''}
+    ${fame?.fame?.length ? `<h3>Hall of fame</h3><ol class="rp-fame">${fame.fame.slice(0, 8).map((f) => `<li><b>${esc(f.name)}</b> <span>${esc(f.country)} · ${pct(f.held)} · ${f.edits} change${f.edits === 1 ? '' : 's'}</span></li>`).join('')}</ol>` : ''}`;
 }
 
 function paintNow(el, lives) {
@@ -74,6 +102,7 @@ function paintMade(el, lives) {
         <h4>${esc(p.headline)}</h4>
         <p class="rp-ed">${esc(p.editorial)}</p>
         ${p.stories.slice(0, 3).map((x) => `<p><b>${esc(x.headline)}.</b> ${esc(x.body)}</p>`).join('')}
+        ${paper.letters?.length ? `<p class="rp-rebel"><b>Letters to the paper.</b> ${paper.letters.slice(0, 2).map((l) => `“${esc(l.text)}” <i>${esc(l.fromName)}</i>`).join(' ')}</p>` : ''}
         ${paper.rebel ? `<p class="rp-rebel"><b>The same night, the underground paper:</b> “${esc(paper.rebel.headline)}”</p>` : ''}
         ${p.censored?.length ? `<p class="rp-quiet">${p.censored.length} stor${p.censored.length === 1 ? 'y was' : 'ies were'} cut from this edition by the censor.</p>` : ''}
       </figure>` : '<p class="rp-quiet">No paper yet: the first comes out after the first night.</p>'}
