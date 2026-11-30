@@ -837,7 +837,7 @@ export function mount(host, { get, openCitizen }) {
     if (!lastS) return;
     const m = Math.floor(simNow() % 1440), d = Math.floor(simNow() / 1440);
     const s = lastS;
-    whenEl.innerHTML = `<b>${escH(s.country)}</b> · Day ${d} · ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')} · ${escH(s.clock.label)}${s.president ? ` · ${escH(s.president.title || 'President')} ${escH(s.president.name)}` : ` · ${s.era?.gov === 'monarchy' ? 'no king or queen' : s.era?.gov === 'parliament' ? 'no prime minister' : 'no president'}`}${s.electionOpen ? ' · <span class="rpl-tag">polls open</span>' : ''}${s.policy?.crackdown ? ' · <span class="rpl-tag">crackdown</span>' : ''}`;
+    whenEl.innerHTML = `<b>${escH(s.country)}</b> · Day ${d} · ${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m < 720 ? 'AM' : 'PM'} · ${escH(s.clock.label)}${s.president ? ` · ${escH(s.president.title || 'President')} ${escH(s.president.name)}` : ` · ${s.era?.gov === 'monarchy' ? 'no king or queen' : s.era?.gov === 'parliament' ? 'no prime minister' : 'no president'}`}${s.electionOpen ? ' · <span class="rpl-tag">polls open</span>' : ''}${s.policy?.crackdown ? ' · <span class="rpl-tag">crackdown</span>' : ''}`;
   }
   // The engine moves in 10-minute ticks; between polls the clock runs on at the
   // measured rate, but never more than one tick past what the engine said.

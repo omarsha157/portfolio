@@ -14,7 +14,8 @@ export const ago = (ms) => {
   const m = Math.round(ms / 60e3);
   return m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
-export const clockText = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+// 12-hour clock: 12:00 AM is midnight, 12:00 PM noon
+export const clockText = (min) => { const h = Math.floor(min / 60) % 24; return `${h % 12 || 12}:${String(min % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
 // A copy older than half an hour (a long-lived cache) is shown as the last
 // moment seen, with the clock stopped rather than guessed.
