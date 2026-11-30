@@ -1,4 +1,4 @@
-/* Republic write-up: the live parts, in the site's look. */
+/* Petri write-up: the live parts, in the site's look. */
 .rp-island { max-width: none !important; margin: 24px 0; }
 .rp-quiet { color: var(--grey) !important; font-size: 15px; }
 .rp-worlds { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }

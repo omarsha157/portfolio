@@ -1,4 +1,4 @@
-/* Republic live view: a full-height page in the site's look. The map's own
+/* Petri live view: a full-height page in the site's look. The map's own
    overlays (.rpl-*) come from live.js, shared with the Prism dashboard. */
 body.app { height: 100dvh; overflow: hidden; }
 .rv-app { height: 100dvh; display: flex; flex-direction: column; }

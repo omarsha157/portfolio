@@ -1,4 +1,4 @@
-// /work/republic/live/: the country as a live 3D city, one world at a time.
+// /work/petri/live/: the country as a live 3D city, one world at a time.
 // Watch-only: tap a citizen to see what they're doing and thinking.
 import { mount } from './live.js';
 import { getJSON, source } from './data.js';
@@ -14,7 +14,7 @@ function show(id, worlds) {
   for (const b of bar.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.w === id));
   history.replaceState(null, '', `?w=${encodeURIComponent(id)}`);
   const w = worlds.find((x) => x.id === id);
-  document.title = `${w.country} (${w.eraName}) — Republic`;
+  document.title = `${w.country} (${w.eraName}) — Petri`;
   try { live = mount(host, { get: source(id), openCitizen: null }); window.__rpl = live._at; }
   catch { say('This view needs WebGL, which this browser has turned off.'); }
 }

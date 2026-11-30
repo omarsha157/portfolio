@@ -33,7 +33,7 @@ export const shapes = {
     if (r < inner) return r < hub + 0.035 ? 0.9 : 0.12;     // thin hub ring, light web
     return 0.95;
   },
-  // Republic: a capital ringed by six towns, each a little crowd of dots.
+  // Petri: a capital ringed by six towns, each a little crowd of dots.
   republic(x, y) {
     const dx = x - 0.5, dy = (y - 0.5) * 1.15;
     const r = Math.hypot(dx, dy);

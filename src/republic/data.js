@@ -1,4 +1,4 @@
-// Republic data for the portfolio: everything comes from this site's Worker
+// Petri data for the portfolio: everything comes from this site's Worker
 // (/api/republic, see worker/republic.js), which reads my home server's
 // read-only API through Cloudflare Tunnel and caches it at the edge.
 export const API = '/api/republic';
@@ -6,7 +6,7 @@ export const STALE_MS = 30 * 60e3;
 
 export async function getJSON(path) {
   const r = await fetch(`${API}${path}`);
-  if (!r.ok) throw new Error(r.status === 404 ? 'Not published right now.' : r.status === 503 ? 'My home server is offline right now, so the republic can’t be watched. It will be back when the server is.' : `The republic isn't answering (${r.status}).`);
+  if (!r.ok) throw new Error(r.status === 404 ? 'Not published right now.' : r.status === 503 ? 'My home server is offline right now, so Petri can’t be watched. It will be back when the server is.' : `The republic isn't answering (${r.status}).`);
   return r.json();
 }
 

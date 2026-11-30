@@ -163,7 +163,7 @@ const projects = fs.readdirSync(C('projects')).filter((f) => f.endsWith('.md'))
   .sort((a, b) => a.data.order - b.data.order)
   .map((p) => ({ ...p.data, href: `/work/${p.data.slug}/`, body: p.content }));
 for (const p of projects) if (p.draft) drafts.push(`work/${p.slug}`);
-const ART = { 'self-managing': ['gear', 11], 'spatial-ui': ['cube', 5], republic: ['republic', 9] };
+const ART = { 'self-managing': ['gear', 11], 'spatial-ui': ['cube', 5], petri: ['republic', 9] };
 const art = (p) => dotArt(ART[p.slug]?.[0] || 'loop', { seed: ART[p.slug]?.[1] || 3, label: `Dot illustration for ${p.title}` });
 const num = (i) => String(i + 1).padStart(2, '0');
 
@@ -196,7 +196,7 @@ write('/', {
 
 // Work index + project pages
 write('/work/', {
-  title: 'Work', description: 'Three projects: an automated bug-fix pipeline, Spatial UI (everyday apps rebuilt as first-person 3D scenes) and Republic, a live country of neural-network citizens.',
+  title: 'Work', description: 'Three projects: an automated bug-fix pipeline, Spatial UI (everyday apps rebuilt as first-person 3D scenes) and Petri, live countries of neural-network citizens.',
   body: `<section class="page-head wrap">
   <p class="kicker in d1">Work</p>
   <h1 class="dot-title in d1">Projects</h1>
@@ -247,15 +247,15 @@ write('/work/spatial-ui/demo/', {
 </div>`,
 });
 
-// Republic: the whole country as a live 3D city (a full-height app page)
-write('/work/republic/live/', {
-  title: 'Republic — live', description: 'Watch three small countries of neural-network citizens live: a medieval kingdom, an industrial nation and a modern republic, seen from above as a 3D city.',
+// Petri: the whole country as a live 3D city (a full-height app page)
+write('/work/petri/live/', {
+  title: 'Petri — live', description: 'Watch three small countries of neural-network citizens live: a medieval kingdom, an industrial nation and a modern republic, seen from above as a 3D city.',
   app: { css: 'src/republic/live.css', js: 'src/republic/live-app.js' },
   body: `<div class="rv-app">
   <header class="sp-top">
     <div class="sp-bar rv-bar">
-      <a class="sp-back" href="/work/republic/">← <span>Republic</span></a>
-      <h1 class="sp-title">Republic</h1>
+      <a class="sp-back" href="/work/petri/">← <span>Petri</span></a>
+      <h1 class="sp-title">Petri</h1>
       <div class="sp-modes rv-worlds" role="group" aria-label="World"></div>
     </div>
   </header>

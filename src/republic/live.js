@@ -1,4 +1,4 @@
-// Republic Live — the country as a small white clay city, seen from above.
+// Petri Live — the country as a small white clay city, seen from above.
 // Loaded by republic.js (the Live tab) with import(); everything it shows
 // comes from the engine (/api/republic/summary + /citizens): who is doing
 // what, where; the clock; disasters, revolts, elections, crackdowns. Nothing
@@ -546,7 +546,7 @@ const CAPITAL_PLACES = new Set(['square', 'palace', 'museum', 'library', 'paper'
 export function mount(host, { get, openCitizen }) {
   const lite = matchMedia('(pointer: coarse)').matches || innerWidth < 760;
   host.innerHTML = `
-    <canvas class="rpl-canvas" aria-label="The republic, seen from above"></canvas>
+    <canvas class="rpl-canvas" aria-label="The country, seen from above"></canvas>
     <div class="rpl-labels"></div>
     <div class="rpl-top"><div class="rpl-when"></div><div class="rpl-news"></div></div>
     <div class="rpl-ctl" role="group" aria-label="View">
@@ -673,7 +673,7 @@ export function mount(host, { get, openCitizen }) {
       apply(s, cz.citizens);
     } catch (e) {
       errors++;
-      if (errors > 1) { msgEl.hidden = false; msgEl.textContent = e.message || 'The republic is not answering'; }
+      if (errors > 1) { msgEl.hidden = false; msgEl.textContent = e.message || 'Petri is not answering'; }
     }
     if (disposed) return;
     const sp = lastS?.clock?.speed;

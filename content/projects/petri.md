@@ -1,12 +1,12 @@
 ---
-title: Republic
-slug: republic
+title: Petri
+slug: petri
 order: 3
 status: Running live
 tagline: "A small country of neural-network minds that never stops."
 summary: "120 citizens, each with a small recurrent neural network for a mind, live in a country that runs day and night on my home server. They work, make friends and enemies, vote, protest, paint and write, and everything the country produces, from its newspapers to its museum and its language, comes from what they actually did. Three worlds run side by side: medieval, industrial and modern."
 description: "A live simulation: three small countries of 120 neural-network citizens each, running continuously on a home server and published here, watch-only, as a 3D city."
-demo: /work/republic/live/
+demo: /work/petri/live/
 demoLabel: Watch it live
 script: src/republic/page.js
 draft: true

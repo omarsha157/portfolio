@@ -1,4 +1,4 @@
-// The Republic write-up's live parts (<!-- republic:… --> in content/projects/republic.md):
+// The Petri write-up's live parts (<!-- republic:… --> in content/projects/petri.md):
 //   now   one card per world: where it is, who rules, last night's headline
 //   made  a world's latest paper, newest pictures and a memoir, straight from it
 //   stats what all the worlds have done so far
@@ -34,7 +34,7 @@ function paintNow(el, lives) {
       <p class="rp-ruler">${ruler}${s.electionOpen ? ' · <span class="rp-flag">polls open</span>' : ''}${unrest ? ` · <span class="rp-flag">${unrest} region${unrest > 1 ? 's' : ''} in revolt</span>` : ''}</p>
       ${s.lastDay ? `<p class="rp-headline">“${esc(s.lastDay.headline)}”</p>` : ''}
       <p class="rp-blurb">${esc(s.era.blurb)}</p>
-      <a class="btn light" href="/work/republic/live/?w=${encodeURIComponent(w.id)}"><span class="btn-icon" aria-hidden="true"><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Watch ${esc(s.country)}</a>
+      <a class="btn light" href="/work/petri/live/?w=${encodeURIComponent(w.id)}"><span class="btn-icon" aria-hidden="true"><svg class="arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Watch ${esc(s.country)}</a>
     </article>`;
   }).join('')}</div>`;
 }
