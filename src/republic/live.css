@@ -1,0 +1,55 @@
+/* Republic live view: a full-height page in the site's look. The map's own
+   overlays (.rpl-*) come from live.js, shared with the Prism dashboard. */
+body.app { height: 100dvh; overflow: hidden; }
+.rv-app { height: 100dvh; display: flex; flex-direction: column; }
+.sp-top { padding: 10px var(--gutter); }
+.sp-bar { display: flex; align-items: center; gap: 12px; background: color-mix(in srgb, var(--white) 88%, transparent); border: 1px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 14px; min-width: 0; }
+.sp-back { color: var(--grey); text-decoration: none; font-size: 14.5px; white-space: nowrap; }
+.sp-back:hover { color: var(--ink); }
+.sp-title { margin: 0 auto 0 0; font: 800 1.15rem/1 var(--dot); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+.rv-worlds { display: inline-flex; gap: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+.rv-worlds::-webkit-scrollbar { display: none; }
+.rv-worlds button { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font: 500 14px/1.1 var(--sans); border: 0; background: none; color: var(--grey); padding: 7px 12px; border-radius: 7px; cursor: pointer; min-height: 40px; }
+.rv-worlds button small { font-size: 11px; opacity: .8; }
+.rv-worlds button[aria-pressed="true"] { background: var(--ink); color: var(--white); }
+@media (max-width: 640px) {
+  .rv-bar { flex-wrap: wrap; padding: 8px; }
+  .sp-title { display: none; }
+  .rv-worlds { flex: 1 1 100%; order: 2; }
+  .rv-worlds button { flex: 1; align-items: center; }
+}
+.rv-stage { flex: 1; min-height: 0; padding: 0 var(--gutter) max(var(--gutter), env(safe-area-inset-bottom)); }
+
+/* the map and its overlays (as in Prism, in this site's colours) */
+.rpl { position: relative; height: 100%; border-radius: 16px; overflow: hidden; background: #e9e8e4; border: 1px solid var(--line); user-select: none; -webkit-user-select: none; }
+.rpl-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.rpl-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.rpl-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: .72rem; color: #333; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.rpl-label.rpl-region b { display: inline-block; background: rgba(255,255,255,.9); color: #222; border-left: 4px solid hsl(var(--h) 55% 50%); padding: 2px 7px; border-radius: 6px; font-size: .78rem; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.rpl-label.rpl-place { background: rgba(255,255,255,.8); color: #333; padding: 1px 6px; border-radius: 5px; font-size: .68rem; text-shadow: none; }
+.rpl-tag { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #c94b4b; color: #fff; font-size: .68rem; text-shadow: none; }
+.rpl-tag.gold { background: #c9a227; color: #111; }
+.rpl-top { position: absolute; left: 8px; right: 8px; top: 8px; pointer-events: none; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.rpl-when, .rpl-news { background: rgba(255,255,255,.92); color: #222; border-radius: 8px; padding: 4px 9px; font-size: .8rem; max-width: 100%; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.rpl-news { color: #444; font-size: .76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpl-news:empty { display: none; }
+.rpl-ctl { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; }
+.rpl-ctl button { display: grid; place-items: center; padding: 0; width: 42px; height: 42px; border-radius: 10px; border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.94); color: #222; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.rpl-card { position: absolute; left: 8px; bottom: 8px; right: 60px; max-width: 360px; background: var(--white); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(18,18,17,.16); max-height: 60%; overflow: auto; }
+.rpl-card[hidden] { display: none; }
+.rpl-card-in { padding: 10px 12px; font-size: 14px; }
+.rpl-card-head { display: flex; align-items: center; gap: 6px; }
+.rpl-card-head b { font-size: 1rem; }
+.rpl-x { margin-left: auto; border: 0; background: none; color: var(--ink); font-size: 1.4rem; line-height: 1; min-width: 40px; min-height: 40px; cursor: pointer; }
+.rpl-card p { margin: 4px 0; }
+.rpl-needs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 6px 0; }
+.rpl-need { display: flex; align-items: center; gap: 6px; font-size: .78rem; }
+.rpl-need span:first-child { width: 46px; color: var(--grey); }
+.rpl-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; }
+.rpl-bar i { display: block; height: 100%; }
+.rpl-line { font-size: .82rem; overflow-wrap: anywhere; }
+.rp-muted { color: var(--grey); font-size: .85rem; }
+.rpl-card-btns { display: flex; gap: 6px; margin-top: 8px; }
+.rpl-card-btns button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .85rem; min-height: 40px; cursor: pointer; }
+.rpl-card-btns button.on { background: var(--ink); border-color: var(--ink); color: var(--white); }
+.rpl-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--white); color: var(--ink); padding: 12px 16px; border-radius: 12px; border: 1px solid var(--line); max-width: 80%; text-align: center; }

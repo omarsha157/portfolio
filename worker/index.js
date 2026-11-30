@@ -1,10 +1,11 @@
-// Contact form endpoint. Static pages are served straight from dist/ by Cloudflare;
-// this Worker only runs for /api/* (see run_worker_first in wrangler.jsonc).
+// Contact form endpoint (and /api/republic/*, see republic.js). Static pages are served
+// straight from dist/ by Cloudflare; this Worker only runs for /api/* (run_worker_first).
 //
 // POST /api/contact  (multipart or urlencoded form)
 //   name, email, message, company (honeypot, must be empty), cf-turnstile-response
 // -> verifies Turnstile, then emails the message to the owner via Email Routing.
 import { EmailMessage } from 'cloudflare:email';
+import { republic } from './republic.js';
 
 const FROM = 'contact@omarsha.com';
 const LIMITS = { name: 100, email: 200, message: 5000 };
@@ -14,8 +15,9 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 });
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/republic/')) return republic(request, env, ctx);
     if (url.pathname !== '/api/contact') return env.ASSETS.fetch(request);
     if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed.' }, 405);
 

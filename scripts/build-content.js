@@ -53,7 +53,7 @@ const wordmark = name || 'Your Name';
 const initials = (name || 'Y N').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 
 const ORIGIN = `https://${site.domain}`;
-function layout({ route, title, description, body, depth = route.split('/').filter(Boolean).length, noindex = false, jsonld = null, app = null }) {
+function layout({ route, title, description, body, depth = route.split('/').filter(Boolean).length, noindex = false, jsonld = null, app = null, script = null }) {
   const up = '../'.repeat(depth + 1); // site/<route>/index.html -> project root
   const nav = site.nav.filter((n) => !n.primary).map((n) => {
     const cur = n.href === route || (n.href !== '/' && route.startsWith(n.href));
@@ -87,7 +87,8 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : `<link rel="canonical" 
 <script>${"document.documentElement.classList.add('js')"}</script>
 <link rel="stylesheet" href="${up}src/style.css">
 ${app ? `<link rel="stylesheet" href="${up}${app.css}">
-<script type="module" src="${up}${app.js}"></script>` : `<script type="module" src="${up}src/main.js"></script>`}
+<script type="module" src="${up}${app.js}"></script>` : `<script type="module" src="${up}src/main.js"></script>${script ? `
+<script type="module" src="${up}${script}"></script>` : ''}`}
 </head>
 <body${app ? ' class="app"' : ''}>${app ? `
 ${body}
@@ -162,7 +163,7 @@ const projects = fs.readdirSync(C('projects')).filter((f) => f.endsWith('.md'))
   .sort((a, b) => a.data.order - b.data.order)
   .map((p) => ({ ...p.data, href: `/work/${p.data.slug}/`, body: p.content }));
 for (const p of projects) if (p.draft) drafts.push(`work/${p.slug}`);
-const ART = { 'self-managing': ['gear', 11], 'spatial-ui': ['cube', 5] };
+const ART = { 'self-managing': ['gear', 11], 'spatial-ui': ['cube', 5], republic: ['republic', 9] };
 const art = (p) => dotArt(ART[p.slug]?.[0] || 'loop', { seed: ART[p.slug]?.[1] || 3, label: `Dot illustration for ${p.title}` });
 const num = (i) => String(i + 1).padStart(2, '0');
 
@@ -195,7 +196,7 @@ write('/', {
 
 // Work index + project pages
 write('/work/', {
-  title: 'Work', description: 'Two in-progress projects: an automated bug-fix pipeline and Spatial UI, everyday apps rebuilt as first-person 3D scenes.',
+  title: 'Work', description: 'Three projects: an automated bug-fix pipeline, Spatial UI (everyday apps rebuilt as first-person 3D scenes) and Republic, a live country of neural-network citizens.',
   body: `<section class="page-head wrap">
   <p class="kicker in d1">Work</p>
   <h1 class="dot-title in d1">Projects</h1>
@@ -203,9 +204,11 @@ write('/work/', {
 </section>
 <div class="wrap features">${projects.map(feature).join('')}</div>`,
 });
+// Live islands in a write-up: <!-- republic:now --> becomes a box its page script fills.
+const islands = (html) => html.replace(/<!--\s*republic:(\w+)\s*-->/g, (_, k) => `<div class="rp-island" data-rp="${k}" aria-live="polite"></div>`);
 for (const p of projects) {
   write(p.href, {
-    title: p.title, description: p.description,
+    title: p.title, description: p.description, script: p.script || null,
     body: `<article>
   <header class="page-head wrap project-head">
     <div>
@@ -217,7 +220,7 @@ for (const p of projects) {
     </div>
     <div class="project-art in d2" data-art="${ART[p.slug]?.[0] || ''}" data-seed="${ART[p.slug]?.[1] || 3}">${art(p)}</div>
   </header>
-  <div class="prose wrap">${md(p.body)}</div>
+  <div class="prose wrap">${islands(md(p.body))}</div>
 </article>`,
   });
 }
@@ -241,6 +244,23 @@ write('/work/spatial-ui/demo/', {
   <div class="sp-desk" hidden></div>
   <div class="sp-plain wrap" hidden></div>
   <noscript><p class="sp-note">This demo needs JavaScript.</p></noscript>
+</div>`,
+});
+
+// Republic: the whole country as a live 3D city (a full-height app page)
+write('/work/republic/live/', {
+  title: 'Republic — live', description: 'Watch three small countries of neural-network citizens live: a medieval kingdom, an industrial nation and a modern republic, seen from above as a 3D city.',
+  app: { css: 'src/republic/live.css', js: 'src/republic/live-app.js' },
+  body: `<div class="rv-app">
+  <header class="sp-top">
+    <div class="sp-bar rv-bar">
+      <a class="sp-back" href="/work/republic/">← <span>Republic</span></a>
+      <h1 class="sp-title">Republic</h1>
+      <div class="sp-modes rv-worlds" role="group" aria-label="World"></div>
+    </div>
+  </header>
+  <div class="rv-stage"><div class="rpl" aria-label="The country, seen from above"></div></div>
+  <noscript><p class="sp-note">This view needs JavaScript and WebGL.</p></noscript>
 </div>`,
 });
 

@@ -11,6 +11,10 @@
   },
   // Email Routing must be on for omarsha.com and this address verified as a destination.
   "send_email": [{ "name": "EMAIL", "destination_address": "omarsha157@gmail.com" }],
-  "vars": { "CONTACT_TO": "omarsha157@gmail.com" }
-  // Secret (set in the dashboard, never in this file): TURNSTILE_SECRET
+  "vars": {
+    "CONTACT_TO": "omarsha157@gmail.com",
+    // Republic: the home server's read-only API, through Cloudflare Tunnel (worker/republic.js).
+    "REPUBLIC_ORIGIN": "https://republic-api.omarsha.com"
+  }
+  // Secrets (set in the dashboard, never in this file): TURNSTILE_SECRET; REPUBLIC_ORIGIN_KEY only if the API's key is turned on
 }

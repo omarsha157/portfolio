@@ -33,6 +33,21 @@ export const shapes = {
     if (r < inner) return r < hub + 0.035 ? 0.9 : 0.12;     // thin hub ring, light web
     return 0.95;
   },
+  // Republic: a capital ringed by six towns, each a little crowd of dots.
+  republic(x, y) {
+    const dx = x - 0.5, dy = (y - 0.5) * 1.15;
+    const r = Math.hypot(dx, dy);
+    let d = r < 0.075 ? 1 : Math.abs(r - 0.1) < 0.012 ? 0.5 : 0;          // the capital, its wall
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 3, tx = Math.cos(a) * 0.3, ty = Math.sin(a) * 0.3;
+      const t = Math.hypot(dx - tx, dy - ty);
+      if (t < 0.075) d = Math.max(d, 0.35 + 0.6 * (1 - t / 0.075));       // a town
+      // the road in from the capital
+      const along = (dx * Math.cos(a) + dy * Math.sin(a)), off = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a));
+      if (along > 0.1 && along < 0.23 && off < 0.012) d = Math.max(d, 0.3);
+    }
+    return d;
+  },
   // An isometric cube with three faces at three densities: one object, many faces.
   cube(x, y) {
     const cx = 0.5, cy = 0.52, s = 0.34;
