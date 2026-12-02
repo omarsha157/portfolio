@@ -6,6 +6,7 @@ status: Idea
 tagline: "An app whose bugs are found and fixed by a local AI instead of a developer."
 summary: "An idea for an app that looks after itself. The app is a normal app, hosted and used like any other. The work a developer would normally do when it breaks, finding the bug, reproducing it and fixing it, is handed to an AI model running on a local server. Nothing would ship without passing the tests and a trial run."
 description: "An idea that may be developed: a normal app whose bugs and errors are found and fixed by an AI model on a local server, doing the work a developer normally does, with every change tested and reversible."
+script: src/selfmanaging/page.js
 draft: true
 ---
 
@@ -20,6 +21,8 @@ When an app breaks, a developer has to notice the error, work out how to reprodu
 - **A powerful model, on my own hardware**: with the right setup, such as an open model like DeepSeek on NVIDIA H200-class GPUs, a local model can compete with the cloud ones. The code and its errors never go to a third party, and the cost is the hardware and power instead of a bill for every call.
 
 ## How it would work
+
+<!-- mock:flow -->
 
 1. **Error in**: when the app hits a bug or error, it is captured with enough context to reproduce it and sent to the local AI server.
 2. **Reproduce first**: before any fix, a test is written that fails because of the bug. No failing test, no fix.

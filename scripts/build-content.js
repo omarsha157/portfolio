@@ -205,7 +205,8 @@ write('/work/', {
 <div class="wrap features">${projects.map(feature).join('')}</div>`,
 });
 // Live islands in a write-up: <!-- republic:now --> becomes a box its page script fills.
-const islands = (html) => html.replace(/<!--\s*republic:(\w+)\s*-->/g, (_, k) => `<div class="rp-island" data-rp="${k}" aria-live="polite"></div>`);
+const islands = (html) => html.replace(/<!--\s*republic:(\w+)\s*-->/g, (_, k) => `<div class="rp-island" data-rp="${k}" aria-live="polite"></div>`)
+  .replace(/<!--\s*mock:(\w+)\s*-->/g, (_, k) => `<div class="sm-mock" data-mock="${k}"></div>`);  // <!-- mock:flow --> = a mock-up its page script draws
 for (const p of projects) {
   write(p.href, {
     title: p.title, description: p.description, script: p.script || null,
