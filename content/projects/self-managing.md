@@ -2,42 +2,38 @@
 title: Self-managing app
 slug: self-managing
 order: 1
-status: In progress
-tagline: "From a runtime error to a fix proposal you can review."
-summary: "An experiment in automating bug fixing safely. When the app logs an error, an AI tool tries to reproduce it with a failing test and proposes a fix as a pull request. Nothing ships without passing CI and a preview deployment."
-description: "An in-progress experiment: turning a web app's runtime errors into tested fix pull requests that can be reviewed, with results published as they come in."
+status: Idea
+tagline: "An app on its own server that fixes and updates itself with a local AI."
+summary: "An idea for an app that looks after itself without sending anything to the cloud. The app would run on a local server, and a local AI model on the same machine would have one job: turning the app's errors and pending updates into tested changes. Nothing would ship without passing the tests and a trial run."
+description: "An idea that may be developed: a self-hosted app whose maintenance (bug fixes and updates) is done by a local AI model on the same server, with every change tested and reversible."
 draft: true
 ---
 
 ## Problem
 
-When a web app breaks in production, someone has to notice the error, work out how to reproduce it, write a fix and ship it safely. Letting an AI change production code directly is not safe, so the question is how much of that loop can be automated while every change stays tested, reviewable and reversible.
+A self-hosted app still needs looking after: errors have to be noticed, reproduced and fixed, and dependencies and the app itself have to be updated without breaking anything. Handing that to a cloud AI means sending the code, logs and errors off the machine and paying for every call. The question is how much of that upkeep a local model on the same server could do on its own, while every change stays tested, reviewable and reversible.
 
-## My role
+## The idea
 
-Architecture, the decisions on what the AI may and may not do, the test and CI design, and running it.
+- **Local server**: the app and everything that maintains it run on one machine. No code, logs or errors leave it.
+- **Local AI, for maintenance only**: the model is not part of the app and serves no users. It is only called when something needs fixing or updating.
+- **Small model, narrow job**: a local model is much weaker than a cloud one, so its job is kept small: one error or one update at a time, with the tests doing the judging.
 
-## Approach
+## How it would work
 
-1. **Error in** — a runtime error is captured with enough context to reproduce it. {{TODO: what context is captured}}
-2. **Reproduce first** — before any fix, a test is written that fails because of the bug. No failing test, no fix.
-3. **Fix as a pull request** — the AI proposes the fix as a PR, never as a direct change.
-4. **CI checks** — the new test and the existing suite must pass.
-5. **Preview** — the change runs in a preview deployment before release.
-6. **Replay-based rollback** — {{TODO: one or two sentences on how replay decides a rollback}}
+1. **Error or update in**: a runtime error is captured with enough context to reproduce it, or an update becomes available.
+2. **Reproduce first**: before any fix, a test is written that fails because of the bug. No failing test, no fix.
+3. **Change on a branch**: the local model proposes the fix or update as a change on its own branch, never as a direct edit to the running app.
+4. **Tests**: the new test and the existing suite must pass on the server.
+5. **Trial run**: the change runs in a separate copy of the app before it replaces the live one.
+6. **Rollback**: if the live app gets worse after the change, it goes back to the previous version.
 
-## Measured result
+## What it would need to prove
 
-Results coming. The table below will be filled from real runs, including the fixes that were wrong and the bugs it could not solve.
+If it is built, the measure is simple: of the problems it is given, how many it fixes correctly, how many it fixes wrongly, and how many it cannot solve, along with how long each fix takes and how much load it puts on the server. With a local model there is no per-fix bill, so time and load are the cost.
 
-| Bugs tested | Fixed correctly | Fixed wrongly | Unsolved | Cost per fix | Time per fix |
-|---|---|---|---|---|---|
-| {{TODO: in progress}} | {{TODO: in progress}} | {{TODO: in progress}} | {{TODO: in progress}} | {{TODO: in progress}} | {{TODO: in progress}} |
+## Open questions
 
-{{TODO: where the test bugs come from — real errors, seeded bugs, or both}}
-
-## Known limits
-
-- It is not finished, and there are no results yet.
-- A generated test can pass for the wrong reason; a green CI run is not proof that the fix is right.
-- {{TODO: limits you already know about}}
+- A local model is much weaker than a cloud one. Which kinds of bugs and updates are within its reach, and which are not?
+- A generated test can pass for the wrong reason, and a green test run is not proof that a fix is right. How much checking is enough before a change goes live?
+- How does it tell that the live app got worse after a change, quickly enough to roll back?
