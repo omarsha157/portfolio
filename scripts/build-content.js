@@ -196,7 +196,7 @@ write('/', {
 
 // Work index + project pages
 write('/work/', {
-  title: 'Work', description: 'Three projects: an automated bug-fix pipeline, Spatial UI (everyday apps rebuilt as first-person 3D scenes) and Petri, live countries of neural-network citizens.',
+  title: 'Work', description: 'Three projects: a self-managing app that fixes its own problems with its own AI, Spatial UI (everyday apps rebuilt as first-person 3D scenes) and Petri, live countries of neural-network citizens.',
   body: `<section class="page-head wrap">
   <p class="kicker in d1">Work</p>
   <h1 class="dot-title in d1">Projects</h1>
