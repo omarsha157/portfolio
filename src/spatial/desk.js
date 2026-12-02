@@ -15,7 +15,7 @@ const PAPER_Y = 0.011;                       // top of the paper above the desk
 const INK_W = 0.0007;                        // pencil line width
 const WRITE_SPEED = 0.16, TRAVEL_SPEED = 0.45, LIFT = 0.004;
 // Actions take the same time however long the note is: erasing rubs faster over a longer note, the strike line is drawn faster over a longer one.
-const ERASE_TIME = 0.9, STRIKE_TIME = 0.45;
+const ERASE_TIME = 0.9, STRIKE_TIME = 0.45, UNSTRIKE_TIME = 0.55;
 const C = { desk: 0xe3dfd6, paper: 0xfbfaf6, rule: '#dcd7cd', margin: 'rgba(228,87,46,.45)', ink: 0x1a1a18, cover: 0x121211, wood: 0xe6d8bd, accent: 0xe4572e };
 const LAYOUT_KEY = 'spatial-ui:desk';
 
@@ -338,6 +338,24 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     e.glyphs = []; e.strike = null;
     if (!keepNum) e.num = null;
   }
+  // Un-ticking: the eraser runs along the strike line only, so the writing under it stays.
+  async function unstrike(e, ink) {
+    await setTool('eraser');
+    const rows = e.lines.map((ln, i) => ({ y: baseline(e.start + i) - XH * 0.55, x0: LEFT - 0.006, x1: LEFT + Math.max(ln.width, 0.01) + 0.006 }));
+    const total = rows.reduce((a, r) => a + (r.x1 - r.x0), 0);
+    await travel(rows[0].x0, rows[0].y, LIFT); await press(0);
+    let p = 0;
+    await frame((dt) => {
+      p = Math.min(1, p + dt / UNSTRIKE_TIME);
+      let d = p * total, r = rows[0];
+      for (const row of rows) { r = row; const w = row.x1 - row.x0; if (d <= w) break; d -= w; }
+      tip.x = r.x0 + Math.min(d, r.x1 - r.x0); tip.y = r.y + Math.sin(tip.x * 900) * GAP * 0.12; tip.h = 0;
+      ink.rub(tip.x, tip.y, 0.0048, dt * 7 * Math.max(1, total / UNSTRIKE_TIME / 0.11));
+      return p >= 1;
+    });
+    await press(LIFT);
+    ink.dispose();
+  }
   async function rubOut(ink, x, y) {           // a quick rub with the pencil, for a number or a strike line
     await travel(x, y, LIFT * 0.6);
     await tween(0.16 / pace(), (t) => { ink.fade(0.92 * (1 - t)); tip.x += Math.sin(t * 40) * 0.0004; });
@@ -439,7 +457,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     const gone = draft.glyphs.slice(k);
     if (draft.holder?.strike && text.trim() !== draft.orig) {          // changing a ticked note: its strike line comes off first
       const st = draft.holder.strike; draft.holder.strike = null;
-      enqueue(() => rubOut(st, LEFT + 0.01, baseline(draft ? draft.start : 0) - XH * 0.55));
+      const h = draft.holder; enqueue(() => unstrike(h, st));
     }
     const added = want.slice(k).map((g) => ({ ...g, ink: glyphInk(g) }));
     draft.glyphs = draft.glyphs.slice(0, k).concat(added);
@@ -533,7 +551,13 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
         enqueue(() => draw(s, STRIKE_TIME)); announce(`Done: ${note.text}`);
         return;
       }
-      // Un-ticked, or changed somewhere else: rub the note out and write it again.
+      if (note.text === prev.text && !note.done && prev.done) {             // un-tick: rub out only the strike line
+        const s = e.strike; e.strike = null;
+        if (s) enqueue(() => unstrike(e, s));
+        announce(`Not done: ${note.text}`);
+        return;
+      }
+      // Changed somewhere else: rub the note out and write it again.
       const need = layoutText(note.text).length, start = findRoom(need, e.start, note.id);
       const old = { ...e };
       if (start < 0) onStatus('The new text didn’t fit on the page. It is saved; switch to Plain to see it.');
