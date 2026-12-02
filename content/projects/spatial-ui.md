@@ -15,10 +15,6 @@ draft: true
 
 Most apps use the same interface language: lists, buttons and forms. It works, but it ignores what people already know from doing the same things by hand. Headset interfaces have started to let people act on things directly in space. This project explores what that looks like on an ordinary screen, in a browser, and where it helps rather than gets in the way.
 
-## My role
-
-The concept, the architecture, the 3D scenes and interaction design, testing on real devices, and running it.
-
 ## Approach
 
 - **The action is the interface.** Each app keeps its normal features, but you use them by doing the physical action. In the notes app, adding a note means a pencil writes it out stroke by stroke, marking it done strikes a line through it, and editing erases it and writes it again. In a shop, you take items off the shelves and put them in a cart.

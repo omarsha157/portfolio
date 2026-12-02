@@ -43,6 +43,12 @@ async function setMode(mode) {
   } finally { deskEl.classList.remove('loading'); }
 }
 buttons.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+// V switches between the two views, unless you're typing.
+addEventListener('keydown', (e) => {
+  if ((e.key !== 'v' && e.key !== 'V') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target; if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) return;
+  e.preventDefault(); setMode(current === '3d' ? 'plain' : '3d');
+});
 
 const saved = store.get('spatial-ui:mode');
 setMode(saved || (hasWebGL && !reduced ? '3d' : 'plain')).then(() => {

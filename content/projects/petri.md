@@ -22,10 +22,6 @@ Most simulated towns are scripted, or ask a large language model what each chara
 
 I wanted to see what comes out of very small minds when the society around them is the only thing that tells the story: if every headline, memoir, painting and new word has to be traced back to something a citizen did. And it had to run forever, on a quarter of one CPU core of a home server, without anyone looking after it.
 
-## My role
-
-The idea, the simulation and the minds, the three eras, the 3D city, the publishing pipeline to this site, and running it.
-
 ## Approach
 
 - **A mind per citizen.** Each of the 120 citizens has a small recurrent network (a GRU, 20 inputs into 16 memory cells) that carries memory from one moment to the next, pays learned attention to the people it knows, and chooses between eight actions: work, rest, eat, socialise, create, trade, protest or study. That's 1,976 weights each.

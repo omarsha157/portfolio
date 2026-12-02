@@ -188,7 +188,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   const canvas = renderer.domElement;
   canvas.className = 'sp-canvas'; canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
-  canvas.setAttribute('aria-label', 'Numbered notes on a notebook page. Up and down arrows choose a line; Enter writes on an empty line or opens a note’s actions.');
+  canvas.setAttribute('aria-label', 'Numbered notes on a notebook page. Up and down arrows choose a line, left and right jump between notes; Enter writes on an empty line or opens a note’s actions; N writes a new note; E edits, D marks done and Delete erases the chosen note; question mark lists the keys.');
   stage.prepend(canvas);
 
   const scene = new THREE.Scene();
@@ -496,6 +496,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   typer.addEventListener('keydown', (e) => {
     if (!draft) return;
     if (e.key === 'Escape') { e.preventDefault(); commitDraft(false); canvas.focus({ preventScroll: true }); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); commitDraft(true); }   // finish, and start the next note
     else if (e.key === 'Delete' && ui.menuOpen() && draft.id) {           // a note you just clicked: Delete erases it
       e.preventDefault(); const id = draft.id; ui.closeMenu(false); commitDraft(false); notes.remove(id);
     }
@@ -636,24 +637,62 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     const s = stage.getBoundingClientRect();
     activate(p.line, { x: e.clientX - s.left, y: e.clientY - s.top, pointer: true });
   };
+  // Keyboard on the page. Arrows move between lines and notes; letters act on the chosen note.
+  const noteAt = (line) => { const id = owner[line]; return id && id !== DRAFT ? id : null; };
+  const noteStarts = () => { const out = []; for (let i = 0; i < LINES; i++) if (noteAt(i) && owner[i - 1] !== owner[i]) out.push(i); return out; };
+  function focusOn(line) {
+    line = Math.max(0, Math.min(LINES - 1, line));
+    const nid = highlight(line);
+    announce(nid && nid !== DRAFT ? notes.get(nid)?.text || '' : `Empty line ${line + 1}`);
+  }
+  function writeNew() {
+    const line = owner.indexOf(null);
+    if (line < 0) { onStatus('This page is full. Erase a note to make room.'); return; }
+    ui.closeMenu(false); startDraft(line);
+  }
   const onKey = (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const k = e.key, mod = e.ctrlKey || e.metaKey || e.altKey, id = focusLine >= 0 ? noteAt(focusLine) : null;
+    if (k === 'ArrowDown' || k === 'ArrowUp') {
       e.preventDefault();
-      let line = focusLine < 0 ? 0 : focusLine;
-      const id = owner[line];
-      if (id && id !== DRAFT) { const en = entries.get(id); line = e.key === 'ArrowDown' ? en.start + en.lines.length : en.start - 1; }
-      else line += e.key === 'ArrowDown' ? 1 : -1;
-      line = Math.max(0, Math.min(LINES - 1, line));
-      const nid = highlight(line);
-      announce(nid && nid !== DRAFT ? notes.get(nid)?.text || '' : `Empty line ${line + 1}`);
-    } else if ((e.key === 'Enter' || e.key === ' ') && focusLine >= 0) {
+      let line = focusLine < 0 ? (k === 'ArrowDown' ? -1 : LINES) : focusLine;
+      if (id) { const en = entries.get(id); line = k === 'ArrowDown' ? en.start + en.lines.length : en.start - 1; }
+      else line += k === 'ArrowDown' ? 1 : -1;
+      focusOn(line);
+    } else if (k === 'ArrowRight' || k === 'ArrowLeft') {                // jump note to note, skipping empty lines
       e.preventDefault();
-      const id = owner[focusLine], en = id && id !== DRAFT && entries.get(id);
+      const starts = noteStarts(); if (!starts.length) { announce('No notes yet. Press N to write one.'); return; }
+      const cur = id ? entries.get(id).start : focusLine;
+      const next = k === 'ArrowRight' ? starts.find((l) => l > cur) : [...starts].reverse().find((l) => l < cur);
+      focusOn(next ?? (k === 'ArrowRight' ? starts[0] : starts[starts.length - 1]));
+    } else if (k === 'Home' || k === 'End') {
+      e.preventDefault(); focusOn(k === 'Home' ? 0 : LINES - 1);
+    } else if ((k === 'Enter' || k === ' ') && !mod) {
+      e.preventDefault();
+      if (focusLine < 0) { focusOn(0); return; }
+      const en = id && entries.get(id);
       activate(focusLine, screenOfLine(en ? en.start + en.lines.length - 1 : focusLine));
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && owner[focusLine] && owner[focusLine] !== DRAFT) {
-      e.preventDefault(); notes.remove(owner[focusLine]);
-    } else if (e.key === 'Escape') { skip(); ui.closeMenu(); }
+    } else if ((k === 'Delete' || k === 'Backspace') && id) {
+      e.preventDefault(); notes.remove(id);
+    } else if (k === 'Escape') { skip(); ui.closeMenu(); }
+    else if (mod) return;
+    else if (k === 'n' || k === 'N') { e.preventDefault(); writeNew(); }
+    else if ((k === 'e' || k === 'E') && id) { e.preventDefault(); ui.closeMenu(false); continueNote(id); }
+    else if ((k === 'd' || k === 'D' || k === 'x' || k === 'X') && id) { e.preventDefault(); notes.update(id, { done: !notes.get(id).done }); }
+    else if (k === '?' || k === '/') { e.preventDefault(); ui.toggleKeys(); }
   };
+  // Keys work from anywhere on the page, not only once the notebook has focus:
+  // anything typed into a field, or pressed on a menu, stays there.
+  const PAGE_KEYS = /^(Arrow(Up|Down|Left|Right)|Home|End|Enter| |Delete|Backspace|[nNeEdDxX?/])$/;
+  const onDocKey = (e) => {
+    if (e.defaultPrevented || e.target === canvas || !PAGE_KEYS.test(e.key)) return;
+    const t = e.target, tag = t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable || t.closest?.('.sp-menu')) return;
+    if (tag === 'BUTTON' || tag === 'A') { if (/^(Enter| )$/.test(e.key)) return; }
+    if (stage.closest('[hidden]')) return;
+    canvas.focus({ preventScroll: true });
+    onKey(e);
+  };
+  document.addEventListener('keydown', onDocKey);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('mousedown', (e) => e.preventDefault());   // clicking the page never takes focus from where you type
@@ -663,7 +702,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
   // ---------- overlay UI (actions menu, hint, skip) ----------
   const live = Object.assign(document.createElement('p'), { className: 'sr' }); live.setAttribute('aria-live', 'polite'); stage.append(live);
   function announce(t) { live.textContent = t; }
-  const ui = deskUI(stage, notes, { phone, skip, more: continueNote, before: () => { if (draft) commitDraft(false); }, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
+  const ui = deskUI(stage, notes, { phone, skip, newNote: writeNew, more: continueNote, before: () => { if (draft) commitDraft(false); }, onClose: () => { highlight(-1); canvas.focus({ preventScroll: true }); } });
 
   // ---------- render loop ----------
   const q = new THREE.Quaternion(), axisX = new THREE.Vector3(1, 0, 0);
@@ -690,7 +729,7 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
     dispose() {
       if (draft) commitDraft(false);
       skip(); cancelAnimationFrame(raf); raf = 0; ro.disconnect(); offNotes(); ui.dispose();
-      document.removeEventListener('visibilitychange', onVis);
+      document.removeEventListener('visibilitychange', onVis); document.removeEventListener('keydown', onDocKey);
       scene.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((m) => { if (m !== inkMat) m.dispose(); }); } });
       paperTex.dispose(); renderer.dispose(); stage.remove();
     },
@@ -698,7 +737,15 @@ export function mountDesk(host, notes, { onStatus = () => {}, phone = false } = 
 }
 
 // ---------- overlay controls for the desk ----------
-function deskUI(stage, notes, { phone, skip, more, before, onClose }) {
+const KEYS = {
+  page: [['↑ ↓', 'Move line by line'], ['← →', 'Jump between notes'], ['Home End', 'Top or bottom of the page'], ['Enter', 'Write here, or open a note'], ['N', 'New note'], ['E', 'Edit the note'], ['D', 'Mark done or not done'], ['Delete', 'Erase the note'], ['Esc', 'Skip the animation'], ['V', 'Switch to the plain view']],
+  writing: [['Enter', 'New line in this note'], ['Ctrl Enter', 'Finish and start the next note'], ['← →', 'Move the pencil'], ['Esc', 'Finish writing']],
+  menu: [['← →', 'Choose an action'], ['Enter', 'Do it'], ['Delete', 'Erase the note'], ['Esc', 'Close']],
+};
+const kbd = (k) => k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('');
+const keyList = (rows) => `<dl>${rows.map(([k, t]) => `<div><dt>${kbd(k)}</dt><dd>${t}</dd></div>`).join('')}</dl>`;
+
+function deskUI(stage, notes, { phone, skip, more, before, onClose, newNote }) {
   const wrap = document.createElement('div');
   wrap.className = 'sp-overlay';
   wrap.innerHTML = `
@@ -708,10 +755,30 @@ function deskUI(stage, notes, { phone, skip, more, before, onClose }) {
       <button type="button" role="menuitem" data-act="erase">Erase</button>
     </div>
     <button type="button" class="sp-skip" hidden>Skip <span aria-hidden="true">»</span></button>
-    <p class="sp-hint">${phone ? 'Tap a line to write' : 'Click an empty line to start a note, or a note to add to it.'}</p>`;
+    <p class="sp-hint">${phone ? 'Tap a line to write' : 'Click an empty line to start a note, or a note to add to it.'}</p>
+    ${phone ? '' : `<aside class="sp-keys" aria-label="Keyboard shortcuts" data-state="page">
+      <button type="button" class="sp-keys-toggle" aria-expanded="true"><span class="sp-keys-h">Keyboard</span><kbd>?</kbd></button>
+      <div class="sp-keys-body">
+        <p class="sp-keys-mouse">Click an empty line to write, or a note to add to it.</p>
+        <section data-for="page"><p class="sp-keys-sub">On the page</p>${keyList(KEYS.page)}</section>
+        <section data-for="writing"><p class="sp-keys-sub">While writing</p>${keyList(KEYS.writing)}</section>
+        <section data-for="menu"><p class="sp-keys-sub">Note actions</p>${keyList(KEYS.menu)}</section>
+        <button type="button" class="sp-keys-new">Start a new note <kbd>N</kbd></button>
+      </div>
+    </aside>`}`;
   stage.append(wrap);
+  const keys = wrap.querySelector('.sp-keys');
+  const setKeysOpen = (open) => { if (!keys) return; keys.classList.toggle('closed', !open); keys.querySelector('.sp-keys-toggle').setAttribute('aria-expanded', String(open)); };
+  const setState = (st) => { if (keys) keys.dataset.state = st; };
+  // Open where there is room beside the notebook; a button otherwise.
+  if (keys) {
+    setKeysOpen(stage.clientWidth >= 1100);
+    keys.querySelector('.sp-keys-toggle').addEventListener('click', () => setKeysOpen(keys.classList.contains('closed')));
+    keys.querySelector('.sp-keys-new').addEventListener('click', () => newNote());
+  }
   const menu = wrap.querySelector('.sp-menu'), skipBtn = wrap.querySelector('.sp-skip'), hint = wrap.querySelector('.sp-hint');
-  const idle = hint.textContent, writing = phone ? 'Tap off the page when done' : 'Enter for a new line · Esc when you’re done';
+  if (keys) hint.hidden = true;                // on a computer the keys panel carries the instructions
+  const idle = hint.textContent, writingHint = phone ? 'Tap off the page when done' : 'Enter for a new line · Esc when you’re done';
   let menuFor = null;
   menu.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !menuFor) return;
@@ -740,13 +807,16 @@ function deskUI(stage, notes, { phone, skip, more, before, onClose }) {
     menu.style.left = `${Math.max(8, Math.min(sw - mw - 8, at.x - mw / 2))}px`;
     menu.style.top = `${Math.max(8, at.y - mh - 14)}px`;
     if (keyboard) menu.querySelector('button').focus();
+    setState('menu');
   }
-  function closeMenu(restore = true) { if (!menuFor) return; menuFor = null; menu.hidden = true; if (restore) onClose(); }
+  let writing = false;
+  function closeMenu(restore = true) { if (!menuFor) return; menuFor = null; menu.hidden = true; setState(writing ? 'writing' : 'page'); if (restore) onClose(); }
   skipBtn.addEventListener('click', skip);
   return {
     openMenu, closeMenu, menuOpen: () => !!menuFor,
     busy: (b) => { skipBtn.hidden = !b; },
-    drafting: (on) => { hint.textContent = on ? writing : idle; hint.classList.toggle('on', on); },
+    drafting: (on) => { writing = on; hint.textContent = on ? writingHint : idle; hint.classList.toggle('on', on); if (!menuFor) setState(on ? 'writing' : 'page'); },
+    toggleKeys: () => { if (keys) setKeysOpen(keys.classList.contains('closed')); },
     dispose() { document.removeEventListener('pointerdown', outside); wrap.remove(); },
   };
 }
