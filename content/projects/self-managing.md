@@ -17,7 +17,7 @@ When an app breaks, a developer has to notice the error, work out how to reprodu
 
 - **A normal app**: the app itself is hosted and used like any other app. Nothing about it changes for its users.
 - **A local AI server**: a separate server of my own runs the AI model. Its only job is the maintenance a developer would do: finding bugs and errors in the app and fixing them.
-- **Small model, narrow job**: a local model is much weaker than a cloud one, so its job is kept small: one bug at a time, with the tests doing the judging.
+- **A powerful model, on my own hardware**: with the right setup, such as an open model like DeepSeek on NVIDIA H200-class GPUs, a local model can compete with the cloud ones. The code and its errors never go to a third party, and the cost is the hardware and power instead of a bill for every call.
 
 ## How it would work
 
@@ -30,10 +30,11 @@ When an app breaks, a developer has to notice the error, work out how to reprodu
 
 ## What it would need to prove
 
-If it is built, the measure is simple: of the bugs it is given, how many it fixes correctly, how many it fixes wrongly, and how many it cannot solve, along with how long each fix takes. With a local model there is no per-fix bill, so time and the local server's load are the cost.
+If it is built, the measure is simple: of the bugs it is given, how many it fixes correctly, how many it fixes wrongly, and how many it cannot solve, along with how long each fix takes. With a local model there is no per-fix bill. The cost moves into the setup instead: a machine powerful enough to run a strong model is expensive to buy and to run.
 
 ## Open questions
 
-- A local model is much weaker than a cloud one. Which kinds of bugs are within its reach, and which still need a developer?
+- Which kinds of bugs can it fix on its own, and which still need a developer?
+- When does owning the hardware cost less than paying a cloud AI per call?
 - A generated test can pass for the wrong reason, and a green test run is not proof that a fix is right. How much checking is enough before a fix goes live?
 - How does it tell that the live app got worse after a fix, quickly enough to roll back?
